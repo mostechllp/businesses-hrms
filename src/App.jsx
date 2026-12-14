@@ -343,6 +343,7 @@ const AccountsReports = lazy(
   () => import("./admin/pages/accounts/ReportsCenterPage"),
 );
 const AccountsSettings  = lazy(() => import("./admin/pages/accounts/AccountSettings"));
+const EmployeeSchedules  = lazy(() => import("./admin/pages/EmployeeSchedules"));
 
 // Lazy load pages - Employee
 const EmployeeDashboard = lazy(() => import("./employee/pages/Dashboard"));
@@ -894,6 +895,8 @@ function App() {
           <Route path="accounts/trial-balance" element={<TrialBalance />} />
           <Route path="accounts/reports" element={<AccountsReports />} />
           <Route path="accounts/settings" element={<AccountsSettings />} />
+          <Route path="employee-schedules" element={<EmployeeSchedules />} />
+
         </Route>
 
         {/* Employee Routes - Layout wrapper */}
