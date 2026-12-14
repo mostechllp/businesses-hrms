@@ -159,7 +159,7 @@ const PayrollList = () => {
   ).length;
 
   // Currency-aware formatter — falls back to the default currency when a row has none
-  const DEFAULT_CURRENCY = "INR";
+  const DEFAULT_CURRENCY = "AED";
 
   const getCurrencySymbol = (code) => {
     const map = {
@@ -540,7 +540,7 @@ const PayrollList = () => {
                     const overtime = item.overtime || 0;
                     const deductions = item.deductions || 0;
                     const netPay = grossSalary + overtime - deductions || 0;
-                    const currency = item.currency || "INR";
+                    const currency = item.currency || "AED";
                     const paymentDate = item.payment_date || null;
 
                     const avatarUrl = item.avatar

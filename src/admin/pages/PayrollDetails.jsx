@@ -109,7 +109,7 @@ const PayrollDetails = () => {
     }
   }, [successMessage, error, dispatch]);
 
-  const formatCurrency = (amount, currency = "INR") => {
+  const formatCurrency = (amount, currency = "AED") => {
     if (!amount && amount !== 0) return `${currency} 0.00`;
     const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
     if (isNaN(numAmount)) return `${currency} 0.00`;
@@ -317,7 +317,7 @@ const PayrollDetails = () => {
   const leaveDetails = leaveSummary.details || leaveDeductions?.leaves || [];
 
   // Logo URL
-  const logoUrl = "/logo.svg";
+  const logoUrl = "/logo.webp";
   const logoUrlAlt = "/favicon.ico";
 
   return (
