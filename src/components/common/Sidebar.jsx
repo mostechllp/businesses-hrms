@@ -1,259 +1,281 @@
-import { useEffect, useMemo, useState } from "react";
+// src/components/layout/Sidebar.jsx
+import { useState, useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
-import logo from "../../../public/logo.webp";
+import logo from "../../../public/logo.svg";
+import { useMenuVisibility } from "../../context/MenuVisibilityContext";
+
+// ─── ROUTES ───────────────────────────────────────────────────────────────
+// Paths that share the same suffix under /admin and /employee
+const COMMON = {
+  dashboard: "dashboard",
+  employees: "employees",
+  "attendance-requests": "attendance-requests",
+  documents: "documents",
+  "task-reports": "task-reports",
+  reports: "reports",
+  projects: "projects",
+  "project-tasks": "project-tasks",
+  roles: "role-management",
+  settings: "settings",
+  "my-tasks": "my-tasks",
+  organizations: "organizations",
+  warnings: "warnings",
+  meetings: "meetings",
+  "crm-dashboard": "crm/dashboard",
+  "crm-leads": "crm/leads",
+  "crm-customers": "crm/customers",
+  "crm-opportunities": "crm/opportunities",
+  "crm-activities": "crm/activities",
+  "crm-quotations": "crm/quotations",
+  "crm-products": "crm/products",
+  "crm-reports": "crm/reports",
+  "crm-settings": "crm/settings",
+  "crm-proposals": "crm/proposals",
+  accounts: "accounts",
+  "accounts-dashboard": "accounts/dashboard",
+  "chart-of-accounts": "accounts/chart-of-accounts",
+  "journal-entries": "accounts/journal-entries",
+  incomes: "accounts/incomes",
+  expenses: "accounts/expenses",
+  "general-ledger": "accounts/general-ledger",
+  "trial-balance": "accounts/trial-balance",
+  "accounts-reports": "accounts/reports",
+  subscriptions: "subscriptions",
+  "subscriptions-plans": "subscriptions/plans",
+  "subscriptions-subscribers": "subscriptions/subscribers",
+};
+
+const prefix = (base, map) =>
+  Object.fromEntries(Object.entries(map).map(([k, v]) => [k, `${base}/${v}`]));
 
 const ADMIN_ROUTE_MAP = {
-  dashboard: "/admin/dashboard",
-  onboarding: "/admin/employees/onboarding",
-  offboarding: "/admin/employees/offboarding",
-  employees: "/admin/employees",
-  attendance: "/admin/attendances",
-  "attendance-requests": "/admin/attendance-requests",
-  "wfh-requests": "/admin/wfh-requests",
-  documents: "/admin/documents",
-  leaves: "/admin/leaves",
-  "my-leaves": "/admin/my-leaves",
-  "task-reports": "/admin/task-reports",
-  reports: "/admin/reports",
-  projects: "/admin/projects",
-  "project-tasks": "/admin/project-tasks",
-  payroll: "/admin/payroll",
-  roles: "/admin/role-management",
-  settings: "/admin/settings",
-  "my-tasks": "/admin/my-tasks",
-  organizations: "/admin/organizations",
+  ...prefix("/admin", {
+    ...COMMON,
+    onboarding: "employees/onboarding",
+    offboarding: "employees/offboarding",
+    attendance: "attendances",
+    "wfh-requests": "wfh-requests",
+    leaves: "leaves",
+    "my-leaves": "my-leaves",
+    payroll: "payroll",
+  }),
   "my-payroll": "/employee/my-payroll",
-  warnings: "/admin/warnings",
-  // CRM
-  "crm-dashboard": "/admin/crm/dashboard",
-  "crm-leads": "/admin/crm/leads",
-  "crm-customers": "/admin/crm/customers",
-  "crm-opportunities": "/admin/crm/opportunities",
-  "crm-activities": "/admin/crm/activities",
-  "crm-quotations": "/admin/crm/quotations",
-  "crm-products": "/admin/crm/products",
-  "crm-reports": "/admin/crm/reports",
-  "crm-settings": "/admin/crm/settings",
-  "crm-proposals": "/admin/crm/proposals",
-  meetings: "/admin/meetings",
-
-  // Accounts
-  accounts: "/admin/accounts",
-  "accounts-dashboard": "/admin/accounts/dashboard",
-  "chart-of-accounts": "/admin/accounts/chart-of-accounts",
-  "journal-entries": "/admin/accounts/journal-entries",
-  incomes: "/admin/accounts/incomes",
-  expenses: "/admin/accounts/expenses",
-  "general-ledger": "/admin/accounts/general-ledger",
-  "trial-balance": "/admin/accounts/trial-balance",
-  "accounts-reports": "/admin/accounts/reports",
-
-  subscriptions: "/admin/subscriptions",
-  "subscriptions-plans": "/admin/subscriptions/plans",
-  "subscriptions-subscribers": "/admin/subscriptions/subscribers",
 };
 
-const EMPLOYEE_ROUTE_MAP = {
-  ...ADMIN_ROUTE_MAP, // Fallback/Base
-  dashboard: "/employee/dashboard",
-  onboarding: "/employee/onboarding",
-  employees: "/employee/employees",
-  attendance: "/employee/attendance",
-  offboarding: "/employee/offboarding",
-  "attendance-requests": "/employee/attendance-requests",
-  documents: "/employee/documents",
-  "task-reports": "/employee/task-reports",
-  reports: "/employee/reports",
-  projects: "/employee/projects",
-  "project-tasks": "/employee/project-tasks",
-  settings: "/employee/settings",
-  leaves: "/employee/leave-management",
-  "my-leaves": "/employee/leaves",
-  "wfh-requests": "/employee/wfh",
-  payroll: "/employee/payroll/add",
-  roles: "/employee/role-management",
-  "my-tasks": "/employee/my-tasks",
-  organizations: "/employee/organizations",
-  "my-payroll": "/employee/my-payroll",
-  warnings: "/employee/warnings",
-  "my-warnings": "/employee/my-warnings",
-  "my-attendance-requests": "/employee/my-attendance-requests",
-  // CRM
-  "crm-dashboard": "/employee/crm/dashboard",
-  "crm-leads": "/employee/crm/leads",
-  "crm-customers": "/employee/crm/customers",
-  "crm-opportunities": "/employee/crm/opportunities",
-  "crm-activities": "/employee/crm/activities",
-  "crm-quotations": "/employee/crm/quotations",
-  "crm-products": "/employee/crm/products",
-  "crm-reports": "/employee/crm/reports",
-  "crm-settings": "/employee/crm/settings",
-  "crm-proposals": "/employee/crm/proposals",
-  meetings: "/employee/meetings",
-  "my-meetings": "/employee/my-meetings",
-  // Accounts
-  accounts: "/employee/accounts",
-  "accounts-dashboard": "/employee/accounts/dashboard",
-  "chart-of-accounts": "/employee/accounts/chart-of-accounts",
-  "journal-entries": "/employee/accounts/journal-entries",
-  incomes: "/employee/accounts/incomes",
-  expenses: "/employee/accounts/expenses",
-  "general-ledger": "/employee/accounts/general-ledger",
-  "trial-balance": "/employee/accounts/trial-balance",
-  "accounts-reports": "/employee/accounts/reports",
+const EMPLOYEE_ROUTE_MAP = prefix("/employee", {
+  ...COMMON,
+  onboarding: "onboarding",
+  offboarding: "offboarding",
+  attendance: "attendance",
+  "wfh-requests": "wfh",
+  leaves: "leave-management",
+  "my-leaves": "leaves",
+  payroll: "payroll/add",
+  "my-payroll": "my-payroll",
+  "my-warnings": "my-warnings",
+  "my-attendance-requests": "my-attendance-requests",
+  "my-meetings": "my-meetings",
+  "my-subscription": "subscriptions/my-subscription",
+});
 
-  subscriptions: "/employee/subscriptions",
-  "subscriptions-plans": "/employee/subscriptions/plans",
-  "subscriptions-subscribers": "/employee/subscriptions/subscribers",
-  "my-subscription": "/employee/subscriptions/my-subscription",
+// ─── ICONS ────────────────────────────────────────────────────────────────
+const ICON_MAP = {
+  dashboard: "fas fa-chart-line", onboarding: "fas fa-user-plus",
+  offboarding: "fas fa-user-minus", employees: "fas fa-users",
+  attendance: "fas fa-fingerprint", "attendance-requests": "fas fa-clock",
+  "my-attendance-requests": "fas fa-clock", "wfh-requests": "fas fa-house-user",
+  documents: "fas fa-file-signature", leaves: "fas fa-calendar-check",
+  "my-leaves": "fas fa-calendar-alt", "task-reports": "fas fa-tasks",
+  "project-tasks": "fa-solid fa-diagram-project", reports: "fas fa-chart-bar",
+  projects: "fas fa-folder", payroll: "fas fa-file-invoice-dollar",
+  roles: "fas fa-user-shield", settings: "fas fa-gear",
+  "my-tasks": "fas fa-user-check", organizations: "fas fa-building",
+  "my-payroll": "fas fa-file-invoice-dollar",
+  warnings: "fas fa-triangle-exclamation", "my-warnings": "fas fa-triangle-exclamation",
+  "crm-dashboard": "fas fa-gauge-high", "crm-leads": "fas fa-user-tag",
+  "crm-customers": "fas fa-address-book", "crm-opportunities": "fas fa-bullseye",
+  "crm-activities": "fas fa-phone-volume", "crm-quotations": "fas fa-file-invoice",
+  "crm-products": "fas fa-box-open", "crm-reports": "fas fa-chart-pie",
+  "crm-settings": "fas fa-sliders", "crm-proposals": "fas fa-file-lines",
+  meetings: "fas fa-calendar-days", "my-meetings": "fas fa-calendar-alt",
+  accounts: "fas fa-compass", "accounts-dashboard": "fas fa-gauge",
+  sales: "fas fa-arrow-trend-up", purchases: "fas fa-arrow-trend-down",
+  money: "fas fa-wallet", operations: "fas fa-layer-group",
+  accountant: "fas fa-sliders", "accounts-reports": "fas fa-chart-line",
+  "accounts-settings": "fas fa-sliders", items: "fas fa-cubes",
+  "time-tracking": "fas fa-stopwatch", banking: "fas fa-vault",
+  "account-documents": "fas fa-folder-tree", "money-cards": "fas fa-credit-card",
+  "money-transfers": "fas fa-money-bill-transfer",
+  "time-projects": "fas fa-diagram-project", "time-timesheet": "fas fa-clock-rotate-left",
+  "sales-customers": "fas fa-user-tie", "sales-quotes": "fas fa-file-signature",
+  "sales-orders": "fas fa-shopping-cart", "sales-invoices": "fas fa-file-invoice",
+  "sales-recurring": "fas fa-sync-alt", "sales-challans": "fas fa-truck",
+  "sales-payments": "fas fa-hand-holding-usd", "sales-credits": "fas fa-undo-alt",
+  "purchases-vendors": "fas fa-store", "purchases-orders": "fas fa-clipboard-list",
+  "purchases-bills": "fas fa-file-invoice-dollar",
+  "purchases-recurring-bills": "fas fa-calendar-alt",
+  "purchases-expenses": "fas fa-receipt", "purchases-recurring": "fas fa-redo-alt",
+  "purchases-payments": "fas fa-money-bill-wave", "purchases-credits": "fas fa-file-export",
+  subscriptions: "fas fa-arrows-rotate", "subscriptions-plans": "fas fa-layer-group",
+  "subscriptions-subscribers": "fas fa-users", "my-subscription": "fas fa-id-card",
 };
 
-// Only modules that are relevant to a hospital's HRMS demo are included here.
-// These are existing routes from the supplied Sidebar file; no new pages are assumed.
-const HOSPITAL_MENU_GROUPS = [
-  {
-    slug: "workforce",
-    label: "Workforce Management",
-    icon: "fas fa-users",
-    order: 10,
-    children: [
-      "employees",
-      "onboarding",
-      "offboarding",
-      "organizations",
-    ],
-  },
-  {
-    slug: "attendance-group",
-    label: "Attendance & Time",
-    icon: "fas fa-fingerprint",
+// ─── FIXED PARENT MENUS ───────────────────────────────────────────────────
+const link = (slug, label, suffix) => ({
+  slug,
+  label,
+  path: `/admin/${suffix}`,
+  employeePath: `/employee/${suffix}`,
+});
+const folder = (slug, label, children) => ({
+  slug, label, path: "#", employeePath: "#", children,
+});
+
+const PARENT_MENU_CONFIG = {
+  crm: {
+    label: "CRM",
+    icon: "fas fa-handshake",
+    permissionKeys: ["crm", "crm-dashboard"],
     order: 20,
     children: [
-      "attendance",
-      "attendance-requests",
+      link("crm-dashboard", "Dashboard", "crm/dashboard"),
+      link("crm-leads", "Leads", "crm/leads"),
+      link("crm-customers", "Customers", "crm/customers"),
+      link("crm-opportunities", "Opportunities", "crm/opportunities"),
+      link("crm-activities", "Activities", "crm/activities"),
+      link("crm-quotations", "Quotations", "crm/quotations"),
+      link("crm-proposals", "Proposals", "crm/proposals"),
+      link("crm-products", "Products & Services", "crm/products"),
+      link("crm-reports", "Reports", "crm/reports"),
+      link("crm-settings", "CRM Settings", "crm/settings"),
     ],
   },
-  {
-    slug: "leave-group",
-    label: "Leave Management",
-    icon: "fas fa-calendar-check",
-    order: 30,
+  accounts: {
+    label: "Finance & Accounts",
+    icon: "fas fa-compass",
+    permissionKeys: ["accounts", "accounts-dashboard"],
+    order: 25,
     children: [
-      "leaves",
-      "my-leaves",
+      link("accounts-dashboard", "Dashboard", "accounts/dashboard"),
+      folder("sales", "Revenue", [
+        link("sales-customers", "Customers", "accounts/sales/customers"),
+        link("sales-quotes", "Quotes", "accounts/sales/quotes"),
+        link("sales-orders", "Sales Orders", "accounts/sales/orders"),
+        link("sales-invoices", "Invoices", "accounts/sales/invoices"),
+        link("sales-recurring", "Recurring Invoices", "accounts/sales/recurring"),
+        link("sales-challans", "Delivery Challans", "accounts/sales/challans"),
+        link("sales-payments", "Payments Received", "accounts/sales/payments"),
+        link("sales-credits", "Credit Notes", "accounts/sales/credit-notes"),
+      ]),
+      folder("purchases", "Spend", [
+        link("purchases-vendors", "Vendors", "accounts/purchases/vendors"),
+        link("purchases-orders", "Purchase Orders", "accounts/purchases/purchase-orders"),
+        link("purchases-bills", "Bills", "accounts/purchases/bills"),
+        link("purchases-recurring-bills", "Recurring Bills", "accounts/purchases/recurring-bills"),
+        link("purchases-expenses", "Expenses", "accounts/purchases/expenses"),
+        link("purchases-recurring", "Recurring Expenses", "accounts/purchases/recurring-expenses"),
+        link("purchases-payments", "Payments Made", "accounts/purchases/payments-made"),
+        link("purchases-credits", "Vendor Credits", "accounts/purchases/vendor-credits"),
+      ]),
+      folder("money", "Money", [link("banking", "Bank Accounts", "accounts/banking")]),
+      folder("items-parent", "Items", [
+        link("items", "Items", "accounts/items"),
+        link("account-documents", "Documents", "accounts/documents"),
+      ]),
+      folder("operations", "Operations", [
+        folder("time-tracking", "Time & Billables", [
+          link("time-projects", "Projects", "accounts/time-tracking/projects"),
+          link("time-timesheet", "Timesheets", "accounts/time-tracking/timesheet"),
+        ]),
+      ]),
+      folder("accountant", "Controls", [
+        link("acc-coa", "Chart of Accounts", "accounts/accountant/chart-of-accounts"),
+        link("acc-journals", "Manual Journals", "accounts/accountant/manual-journals"),
+        link("acc-currency", "Currency Adjustments", "accounts/accountant/currency-adjustments"),
+        link("acc-budgets", "Budgets", "accounts/accountant/budgets"),
+        link("acc-locking", "Transaction locking", "accounts/accountant/transaction-locking"),
+        link("acc-bulk", "Bulk Update", "accounts/accountant/bulk-update"),
+      ]),
+      link("accounts-reports", "Reports", "accounts/reports"),
+      link("accounts-settings", "Menu Settings", "accounts/settings"),
     ],
   },
-  {
-    slug: "payroll-group",
-    label: "Payroll",
-    icon: "fas fa-money-check-dollar",
-    order: 40,
+  subscriptions: {
+    label: "Subscriptions",
+    icon: "fas fa-arrows-rotate",
+    permissionKeys: ["subscriptions", "subscriptions-plans"],
+    order: 24,
     children: [
-      "payroll",
-      "my-payroll",
+      link("subscriptions-plans", "Plans", "subscriptions/plans"),
+      link("subscriptions-subscribers", "Subscribers", "subscriptions/subscribers"),
     ],
   },
-  {
-    slug: "documents-group",
-    label: "Employee Documents",
-    icon: "fas fa-folder-open",
-    order: 50,
-    children: [
-      "documents",
-    ],
-  },
-  {
-    slug: "performance-group",
-    label: "Performance & Tasks",
-    icon: "fas fa-list-check",
-    order: 60,
-    children: [
-      "task-reports",
-      "my-tasks",
-    ],
-  },
-  {
-    slug: "reports-group",
-    label: "HR Reports",
-    icon: "fas fa-chart-column",
-    order: 70,
-    children: [
-      "reports",
-    ],
-  },
-  {
-    slug: "administration-group",
-    label: "Administration",
-    icon: "fas fa-user-shield",
-    order: 80,
-    children: [
-      "roles",
-      "warnings",
-      "my-warnings",
-      "settings",
-    ],
-  },
+};
+
+// ─── HOSPITAL MENUS (group the permission-based modules) ──────────────────
+const group = (slug, label, icon, order, modules) => ({ slug, label, icon, order, modules });
+
+const HOSPITAL_GROUPS = [
+  group("grp-workforce", "Workforce Management", "fas fa-users", 2,
+    ["employees", "onboarding", "offboarding", "warnings", "my-warnings"]),
+  group("grp-attendance", "Attendance & Time", "fas fa-fingerprint", 3,
+    ["attendance", "attendance-requests", "my-attendance-requests", "wfh-requests"]),
+  group("grp-leave", "Leave Management", "fas fa-calendar-check", 4, ["leaves", "my-leaves"]),
+  group("grp-payroll", "Payroll", "fas fa-money-check-dollar", 5, ["payroll", "my-payroll"]),
+  group("grp-documents", "Employee Documents", "fas fa-folder-open", 6, ["documents"]),
+  group("grp-duties", "Duties & Projects", "fas fa-clipboard-list", 7,
+    ["projects", "project-tasks", "task-reports", "my-tasks"]),
+  group("grp-meetings", "Meetings", "fas fa-calendar-days", 8, ["meetings", "my-meetings"]),
+  group("grp-reports", "HR Reports", "fas fa-chart-column", 40, ["reports"]),
+  group("grp-admin", "Administration", "fas fa-user-shield", 50,
+    ["organizations", "roles", "settings"]),
 ];
 
-const HOSPITAL_STANDALONE_MODULES = ["dashboard"];
+// These paths are prefixes of sibling routes, so they must match exactly
+const EXACT_PATHS = [
+  "/admin/employees", "/employee/employees",
+  "/admin/dashboard", "/employee/dashboard",
+];
 
-const MODULE_LABELS = {
-  dashboard: "Dashboard",
-  employees: "Employees",
-  onboarding: "Onboarding",
-  offboarding: "Offboarding",
-  organizations: "Departments & Organization",
-  attendance: "Attendance",
-  "attendance-requests": "Attendance Requests",
-  leaves: "Leave Management",
-  "my-leaves": "My Leaves",
-  payroll: "Payroll Management",
-  "my-payroll": "My Payroll",
-  documents: "Employee Documents",
-  "task-reports": "Task Reports",
-  "my-tasks": "My Tasks",
-  reports: "HR Reports",
-  roles: "Role Management",
-  warnings: "Warnings",
-  "my-warnings": "My Warnings",
-  settings: "Settings",
+const groupModules = (singles, pathname) => {
+  const bySlug = new Map(singles.map((item) => [item.slug, item]));
+  const used = new Set();
+
+  const groups = HOSPITAL_GROUPS.map(({ modules, ...parent }) => {
+    const children = modules
+      .filter((slug) => bySlug.has(slug))
+      .map((slug) => {
+        used.add(slug);
+        const item = bySlug.get(slug);
+        return { ...item, end: EXACT_PATHS.includes(item.path), children: null };
+      });
+    const isActive = children.some(
+      (c) => pathname === c.path || (!c.end && pathname.startsWith(`${c.path}/`)),
+    );
+    return { ...parent, type: "parent", children, isActive };
+  }).filter((parent) => parent.children.length > 0);
+
+  // Ungrouped modules (Dashboard and any new ones) stay as single links
+  return [...singles.filter((item) => !used.has(item.slug)), ...groups];
 };
 
-const ICON_MAP = {
-  dashboard: "fas fa-chart-line",
-  employees: "fas fa-users",
-  onboarding: "fas fa-user-plus",
-  offboarding: "fas fa-user-minus",
-  organizations: "fas fa-sitemap",
-  attendance: "fas fa-fingerprint",
-  "attendance-requests": "fas fa-clock",
-  leaves: "fas fa-calendar-check",
-  "my-leaves": "fas fa-calendar-days",
-  payroll: "fas fa-money-check-dollar",
-  "my-payroll": "fas fa-file-invoice-dollar",
-  documents: "fas fa-folder-open",
-  "task-reports": "fas fa-list-check",
-  "my-tasks": "fas fa-clipboard-check",
-  reports: "fas fa-chart-column",
-  roles: "fas fa-user-shield",
-  warnings: "fas fa-triangle-exclamation",
-  "my-warnings": "fas fa-triangle-exclamation",
-  settings: "fas fa-gear",
-};
+const getAllSlugs = (children) =>
+  children.flatMap((c) => [c.slug, ...(c.children ? getAllSlugs(c.children) : [])]);
 
-const HIDDEN_FOR_ADMIN = ["my-leaves", "my-tasks", "my-warnings"];
+const ALL_PARENT_CHILD_SLUGS = Object.values(PARENT_MENU_CONFIG).flatMap((c) =>
+  getAllSlugs(c.children),
+);
 
-const Sidebar = ({
-  isMobile,
-  mobileOpen,
-  setMobileOpen,
-  collapsed,
-  onToggleCollapse,
-}) => {
+const MODULE_ORDER = { dashboard: 1 };
+const HIDDEN_FOR_ADMIN = ["my-leaves", "my-tasks", "my-warnings", "my-subscription"];
+const ALWAYS_SHOWN_MODULES = ["projects", "project-tasks"];
+
+const Sidebar = ({ isMobile, mobileOpen, setMobileOpen, collapsed, onToggleCollapse }) => {
   const [expandedMenus, setExpandedMenus] = useState({});
   const location = useLocation();
   const { user } = useSelector((state) => state.auth);
+  const { isMenuVisible } = useMenuVisibility();
 
   useEffect(() => {
     if (isMobile) setMobileOpen(false);
@@ -266,102 +288,182 @@ const Sidebar = ({
   const isAdmin = user?.type === "admin";
   const activeRouteMap = isAdmin ? ADMIN_ROUTE_MAP : EMPLOYEE_ROUTE_MAP;
   const permissions = user?.permissions || {};
-  const hasAllPermissions = user?.permissions?.all === true;
+  const hasAllPermissions = permissions.all === true;
 
-  const hasReadPermission = (slug) => {
-    if (hasAllPermissions) return true;
-    const permission = permissions[slug];
-    return permission ? permission.read === true : false;
-  };
+  const hasReadPermission = (slug) =>
+    hasAllPermissions ||
+    (isAdmin && ALWAYS_SHOWN_MODULES.includes(slug)) ||
+    permissions[slug]?.read === true;
 
-  const isModuleEnabled = (slug) => {
-    const module = user?.sidebar_modules?.find((item) => item.slug === slug);
-    if (!module || module.status !== "active") return false;
-    if (!activeRouteMap[slug]) return false;
-    if (isAdmin && HIDDEN_FOR_ADMIN.includes(slug)) return false;
-    return hasReadPermission(slug);
-  };
+  const canAccessParent = (config) =>
+    hasAllPermissions ||
+    config.permissionKeys.some((key) => permissions[key]?.read === true);
 
-  const navItems = useMemo(() => {
-    const enabledSlugs = new Set(
-      (user?.sidebar_modules || [])
-        .filter((module) => isModuleEnabled(module.slug))
-        .map((module) => module.slug)
-    );
+  const allModules = (user?.sidebar_modules || [])
+    .filter(
+      (mod) =>
+        mod.status === "active" &&
+        activeRouteMap[mod.slug] &&
+        hasReadPermission(mod.slug) &&
+        !(isAdmin && HIDDEN_FOR_ADMIN.includes(mod.slug)),
+    )
+    .map((mod) => mod.slug);
 
-    const standaloneItems = HOSPITAL_STANDALONE_MODULES
-      .filter((slug) => enabledSlugs.has(slug))
-      .map((slug) => ({
+  const buildNavItems = () => {
+    const processedSlugs = new Set();
+    const parentItems = [];
+    const standaloneItems = [];
+
+    Object.entries(PARENT_MENU_CONFIG).forEach(([parentKey, config]) => {
+      if (!canAccessParent(config)) return;
+
+      const mapChildren = (children) =>
+        children
+          .filter(
+            // Accounts children can be hidden from Menu Settings
+            (child) =>
+              parentKey !== "accounts" ||
+              child.slug === "accounts-settings" ||
+              isMenuVisible(child.slug),
+          )
+          .map((child) => {
+            const isAccordion = child.children?.length > 0;
+            return {
+              slug: child.slug,
+              label: child.label,
+              path: isAccordion ? "#" : isAdmin ? child.path : child.employeePath,
+              icon: ICON_MAP[child.slug] || "fas fa-circle",
+              children: isAccordion ? mapChildren(child.children) : null,
+            };
+          });
+
+      const children = mapChildren(config.children);
+      if (children.length === 0) return;
+
+      const isActive = children.some(
+        (child) =>
+          location.pathname === child.path ||
+          child.children?.some((c) => c.path === location.pathname),
+      );
+
+      parentItems.push({
+        type: "parent",
+        slug: parentKey,
+        label: config.label,
+        icon: config.icon,
+        children,
+        isActive,
+        order: config.order,
+      });
+
+      processedSlugs.add(parentKey);
+      getAllSlugs(config.children).forEach((s) => processedSlugs.add(s));
+    });
+
+    allModules.forEach((slug) => {
+      if (processedSlugs.has(slug) || ALL_PARENT_CHILD_SLUGS.includes(slug)) return;
+
+      const module = user?.sidebar_modules?.find((m) => m.slug === slug);
+      let moduleName = module?.name || slug;
+
+      if (moduleName === "My Tasks" || slug === "my-tasks") moduleName = "My Task Reports";
+      if (slug === "project-tasks") moduleName = "Project Tasks";
+      if (slug === "warnings") moduleName = "Warnings";
+      if (slug === "my-warnings") moduleName = "My Warnings";
+      if (slug === "my-subscription") moduleName = "My Subscription";
+
+      standaloneItems.push({
         type: "single",
         slug,
-        label: MODULE_LABELS[slug] || slug,
+        label: moduleName,
         path: activeRouteMap[slug],
         icon: ICON_MAP[slug] || "fas fa-circle",
-        order: 1,
-      }));
+        order: MODULE_ORDER[slug] || 30,
+      });
+    });
 
-    const groupedItems = HOSPITAL_MENU_GROUPS
-      .map((group) => {
-        const children = group.children
-          .filter((slug) => enabledSlugs.has(slug))
-          .map((slug) => ({
-            slug,
-            label: MODULE_LABELS[slug] || slug,
-            path: activeRouteMap[slug],
-            icon: ICON_MAP[slug] || "fas fa-circle",
-          }));
-
-        if (children.length === 0) return null;
-
-        const isActive = children.some(
-          (child) =>
-            location.pathname === child.path ||
-            location.pathname.startsWith(`${child.path}/`)
-        );
-
-        return {
-          type: "parent",
-          slug: group.slug,
-          label: group.label,
-          icon: group.icon,
-          children,
-          isActive,
-          order: group.order,
-        };
-      })
-      .filter(Boolean);
-
-    return [...standaloneItems, ...groupedItems].sort(
-      (a, b) => a.order - b.order
+    return [...groupModules(standaloneItems, location.pathname), ...parentItems].sort(
+      (a, b) => a.order - b.order,
     );
-  }, [user, location.pathname, activeRouteMap, isAdmin]);
-
-  const toggleMenu = (slug) => {
-    setExpandedMenus((previous) => ({
-      ...previous,
-      [slug]: !previous[slug],
-    }));
   };
 
-  const handleParentClick = (slug) => {
+  const navItems = buildNavItems();
+
+  const toggleMenu = (slug, isOpen) => {
+    setExpandedMenus((prev) => ({ ...prev, [slug]: !isOpen }));
+  };
+
+  // The active group opens by itself until the user closes it
+  const isOpen = (item) => expandedMenus[item.slug] ?? item.isActive;
+
+  const handleParentClick = (item) => {
     if (isCollapsedDesktop) {
       onToggleCollapse();
-      setExpandedMenus((previous) => ({ ...previous, [slug]: true }));
+      setExpandedMenus((prev) => ({ ...prev, [item.slug]: true }));
     } else {
-      toggleMenu(slug);
+      toggleMenu(item.slug, isOpen(item));
     }
   };
 
-  const isMenuExpanded = (item) =>
-    showLabels && (expandedMenus[item.slug] || item.isActive);
-
-  const handleEmptyAreaClick = (event) => {
-    if (event.target === event.currentTarget) onToggleCollapse();
+  const handleEmptyAreaClick = (e) => {
+    if (e.target === e.currentTarget) onToggleCollapse();
   };
 
-  const closeMobileMenu = () => {
-    if (isMobile) setMobileOpen(false);
-  };
+  const renderSubMenu = (children, level = 1) => (
+    <div
+      className={`mt-1 space-y-1 ${level === 1 ? "ml-6 border-l-2 border-gray-700/50 pl-2" : "ml-4 border-l border-gray-700/30 pl-2"}`}
+    >
+      {children.map((child) => {
+        const hasChildren = child.children?.length > 0;
+
+        if (hasChildren) {
+          const isChildActive = child.children.some((c) => c.path === location.pathname);
+          const isChildExpanded = expandedMenus[child.slug] ?? isChildActive;
+
+          return (
+            <div key={child.slug}>
+              <div
+                onClick={() => toggleMenu(child.slug, isChildExpanded)}
+                className={`flex items-center justify-between gap-3 px-3 py-2 mx-2 rounded-xl transition-all duration-200 cursor-pointer select-none ${
+                  isChildActive
+                    ? "sidebar-active text-white font-medium"
+                    : "text-gray-400 hover:text-white hover:bg-white/10"
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <i className={`${child.icon} w-5 text-xs flex-shrink-0`}></i>
+                  <span className="text-sm">{child.label}</span>
+                </div>
+                <i className={`fas fa-chevron-${isChildExpanded ? "up" : "down"} text-[10px]`}></i>
+              </div>
+              {isChildExpanded && renderSubMenu(child.children, level + 1)}
+            </div>
+          );
+        }
+
+        return (
+          <NavLink
+            key={child.slug}
+            to={child.path}
+            end={child.end}
+            onClick={() => isMobile && setMobileOpen(false)}
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3 py-2 mx-2 rounded-xl transition-all duration-200 cursor-pointer ${
+                isActive
+                  ? "sidebar-active text-white"
+                  : "text-gray-400 hover:text-white hover:bg-white/10"
+              }`
+            }
+          >
+            <i className={`${child.icon} w-5 text-xs flex-shrink-0`}></i>
+            <span className="text-sm">{child.label}</span>
+          </NavLink>
+        );
+      })}
+    </div>
+  );
+
+  const toggleLabel = isMobile ? "Close menu" : collapsed ? "Expand sidebar" : "Collapse sidebar";
 
   return (
     <>
@@ -390,13 +492,11 @@ const Sidebar = ({
             <div className="flex items-center gap-3 min-w-0">
               <img
                 src={logo}
-                alt="Metrostarcare Logo"
+                alt="Metrostarcare logo"
                 className="w-12 h-12 flex-shrink-0 object-contain rounded-lg p-1"
               />
               <div className="min-w-0 leading-tight">
-                <p className="text-white text-lg font-semibold truncate">
-                  Metrostarcare
-                </p>
+                <p className="text-white text-lg font-semibold truncate">Metrostarcare</p>
                 <p className="text-white/70 text-xs truncate">Hospital HRMS</p>
               </div>
             </div>
@@ -404,23 +504,9 @@ const Sidebar = ({
 
           <button
             type="button"
-            onClick={() =>
-              isMobile ? setMobileOpen(false) : onToggleCollapse()
-            }
-            aria-label={
-              isMobile
-                ? "Close menu"
-                : collapsed
-                  ? "Expand sidebar"
-                  : "Collapse sidebar"
-            }
-            title={
-              isMobile
-                ? "Close menu"
-                : collapsed
-                  ? "Expand sidebar"
-                  : "Collapse sidebar"
-            }
+            onClick={() => (isMobile ? setMobileOpen(false) : onToggleCollapse())}
+            aria-label={toggleLabel}
+            title={toggleLabel}
             className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 text-gray-200 transition-colors duration-200 hover:bg-green-500 hover:text-white"
           >
             <svg
@@ -446,57 +532,29 @@ const Sidebar = ({
         >
           {navItems.map((item) => {
             if (item.type === "parent") {
-              const expanded = isMenuExpanded(item);
-
+              const expanded = showLabels && isOpen(item);
               return (
                 <div key={item.slug} className="mb-1">
-                  <button
-                    type="button"
-                    onClick={() => handleParentClick(item.slug)}
+                  <div
+                    onClick={() => handleParentClick(item)}
                     title={isCollapsedDesktop ? item.label : undefined}
-                    aria-expanded={expanded}
-                    className={`w-[calc(100%-1rem)] flex items-center gap-3 ${itemPad} py-3 mx-2 rounded-xl transition-all duration-200 cursor-pointer select-none text-left ${
+                    className={`flex items-center gap-3 ${itemPad} py-3 mx-2 rounded-xl transition-all duration-200 cursor-pointer select-none ${
                       item.isActive
                         ? "sidebar-active text-white"
                         : "text-gray-400 hover:text-white hover:bg-white/10"
                     }`}
                   >
-                    <i
-                      className={`${item.icon} w-6 text-lg text-center flex-shrink-0`}
-                    />
+                    <i className={`${item.icon} w-6 text-lg text-center flex-shrink-0`}></i>
                     {showLabels && (
                       <>
                         <span className="flex-1 truncate">{item.label}</span>
                         <i
                           className={`fas fa-chevron-${expanded ? "up" : "down"} text-xs flex-shrink-0`}
-                        />
+                        ></i>
                       </>
                     )}
-                  </button>
-
-                  {expanded && showLabels && (
-                    <div className="mt-1 ml-6 border-l-2 border-gray-700/50 pl-2 space-y-1">
-                      {item.children.map((child) => (
-                        <NavLink
-                          key={child.slug}
-                          to={child.path}
-                          onClick={closeMobileMenu}
-                          className={({ isActive }) =>
-                            `flex items-center gap-3 px-3 py-2 mx-2 rounded-xl transition-all duration-200 ${
-                              isActive
-                                ? "sidebar-active text-white"
-                                : "text-gray-400 hover:text-white hover:bg-white/10"
-                            }`
-                          }
-                        >
-                          <i
-                            className={`${child.icon} w-5 text-xs flex-shrink-0`}
-                          />
-                          <span className="text-sm">{child.label}</span>
-                        </NavLink>
-                      ))}
-                    </div>
-                  )}
+                  </div>
+                  {expanded && renderSubMenu(item.children)}
                 </div>
               );
             }
@@ -505,12 +563,9 @@ const Sidebar = ({
               <NavLink
                 key={item.slug}
                 to={item.path}
-                end={
-                  item.path === "/admin/dashboard" ||
-                  item.path === "/employee/dashboard"
-                }
+                end={EXACT_PATHS.includes(item.path)}
                 title={isCollapsedDesktop ? item.label : undefined}
-                onClick={closeMobileMenu}
+                onClick={() => isMobile && setMobileOpen(false)}
                 className={({ isActive }) =>
                   `flex items-center gap-3 ${itemPad} py-3 mx-2 rounded-xl transition-all duration-200 cursor-pointer whitespace-nowrap overflow-hidden ${
                     isActive
@@ -519,9 +574,7 @@ const Sidebar = ({
                   }`
                 }
               >
-                <i
-                  className={`${item.icon} w-6 text-lg text-center flex-shrink-0`}
-                />
+                <i className={`${item.icon} w-6 text-lg text-center flex-shrink-0`}></i>
                 {showLabels && <span className="truncate">{item.label}</span>}
               </NavLink>
             );
