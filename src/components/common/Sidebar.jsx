@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
-import logo from "../../../public/logo.svg";
+import logo from "../../../public/logo.webp";
 import { useMenuVisibility } from "../../context/MenuVisibilityContext";
 
 // ─── ROUTES ───────────────────────────────────────────────────────────────
