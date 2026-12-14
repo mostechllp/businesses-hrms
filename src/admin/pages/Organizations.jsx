@@ -12,6 +12,31 @@ import {
 } from "../store/slices/organizationSlice";
 import Pagination from "../components/common/Paginations";
 import ConfirmModal from "../components/common/ConfirmModal";
+import { getStorageUrl } from "../../utils/apiClient";
+
+const OrgLogo = ({ src, name }) => {
+  const [failedSrc, setFailedSrc] = useState(null);
+
+  if (!src || failedSrc === src) {
+    return (
+      <div className="w-8 h-8 md:w-10 md:h-10 bg-green-500 rounded-xl flex items-center justify-center text-white">
+        <i className="fas fa-building text-sm md:text-lg"></i>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={name}
+      className="w-8 h-8 md:w-10 md:h-10 rounded-xl object-contain"
+      onError={() => {
+        console.warn("Logo failed to load:", src);
+        setFailedSrc(src);
+      }}
+    />
+  );
+};
 
 const Organizations = () => {
   const dispatch = useDispatch();
@@ -31,19 +56,6 @@ const Organizations = () => {
   useEffect(() => {
     dispatch(fetchOrganizations());
   }, [dispatch]);
-
-  // Helper function to get full logo URL
-  const getLogoUrl = (logoPath) => {
-    if (!logoPath) return null;
-    if (logoPath.startsWith("http://") || logoPath.startsWith("https://")) {
-      return logoPath;
-    }
-    const baseUrl =
-      import.meta.env.VITE_API_URL?.replace("/api", "") ||
-      "http://localhost:8000";
-    const cleanPath = logoPath.startsWith("/") ? logoPath.slice(1) : logoPath;
-    return `${baseUrl}/storage/${cleanPath}`;
-  };
 
   // Helper function to check if organization has multiple companies
   const hasMultipleCompanies = (org) => {
@@ -254,7 +266,7 @@ const Organizations = () => {
                   </thead>
                   <tbody>
                     {pageOrganizations.map((org) => {
-                      const logoUrl = getLogoUrl(org.logo);
+                      const logoUrl = getStorageUrl(org.logo);
                       const isMultiCompany = hasMultipleCompanies(org);
 
                       return (
@@ -265,23 +277,7 @@ const Organizations = () => {
                           className="border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors cursor-pointer"
                         >
                           <td className="px-3 md:px-4 py-2 md:py-3">
-                            {logoUrl ? (
-                              <img
-                                src={logoUrl}
-                                alt={org.name}
-                                className="w-8 h-8 md:w-10 md:h-10 rounded-xl object-cover"
-                                onError={(e) => {
-                                  e.target.onerror = null;
-                                  e.target.style.display = "none";
-                                  e.target.parentElement.innerHTML =
-                                    '<div class="w-8 h-8 md:w-10 md:h-10 bg-gradient-to-r from-green-500 to-green-600 rounded-xl flex items-center justify-center text-white"><i class="fas fa-building text-sm md:text-lg"></i></div>';
-                                }}
-                              />
-                            ) : (
-                              <div className="w-8 h-8 md:w-10 md:h-10 bg-gradient-to-r from-green-500 to-green-600 rounded-xl flex items-center justify-center text-white">
-                                <i className="fas fa-building text-sm md:text-lg"></i>
-                              </div>
-                            )}
+                            <OrgLogo src={logoUrl} name={org.name} />
                           </td>
                           <td className="px-3 md:px-4 py-2 md:py-3 text-xs md:text-sm font-semibold text-gray-800 dark:text-gray-200">
                             {/* ✅ Name is a clickable styled link */}

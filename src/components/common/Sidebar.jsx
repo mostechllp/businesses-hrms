@@ -44,6 +44,7 @@ const COMMON = {
   subscriptions: "subscriptions",
   "subscriptions-plans": "subscriptions/plans",
   "subscriptions-subscribers": "subscriptions/subscribers",
+  "employee-schedules": "employee-schedules",
 };
 
 const prefix = (base, map) =>
@@ -119,6 +120,7 @@ const ICON_MAP = {
   "purchases-payments": "fas fa-money-bill-wave", "purchases-credits": "fas fa-file-export",
   subscriptions: "fas fa-arrows-rotate", "subscriptions-plans": "fas fa-layer-group",
   "subscriptions-subscribers": "fas fa-users", "my-subscription": "fas fa-id-card",
+  "employee-schedules": "fas fa-calendar-week",
 };
 
 // ─── FIXED PARENT MENUS ───────────────────────────────────────────────────
@@ -220,7 +222,7 @@ const HOSPITAL_GROUPS = [
   group("grp-workforce", "Workforce Management", "fas fa-users", 2,
     ["employees", "onboarding", "offboarding", "warnings", "my-warnings"]),
   group("grp-attendance", "Attendance & Time", "fas fa-fingerprint", 3,
-    ["attendance", "attendance-requests", "my-attendance-requests", "wfh-requests"]),
+    ["attendance", "attendance-requests", "my-attendance-requests", "wfh-requests", "employee-schedules",]),
   group("grp-leave", "Leave Management", "fas fa-calendar-check", 4, ["leaves", "my-leaves"]),
   group("grp-payroll", "Payroll", "fas fa-money-check-dollar", 5, ["payroll", "my-payroll"]),
   group("grp-documents", "Employee Documents", "fas fa-folder-open", 6, ["documents"]),
@@ -371,6 +373,7 @@ const Sidebar = ({ isMobile, mobileOpen, setMobileOpen, collapsed, onToggleColla
       if (slug === "warnings") moduleName = "Warnings";
       if (slug === "my-warnings") moduleName = "My Warnings";
       if (slug === "my-subscription") moduleName = "My Subscription";
+      if (slug === "employee-schedules") moduleName = "Employee Schedule";
 
       standaloneItems.push({
         type: "single",
