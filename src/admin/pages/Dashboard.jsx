@@ -78,17 +78,17 @@ const COVERAGE = [
 ];
 
 const EXPIRIES = [
-  { name: "Staff A", item: "Professional licence", days: 12 },
-  { name: "Staff B", item: "Residence visa", days: 24 },
-  { name: "Staff C", item: "Emirates ID", days: 38 },
-  { name: "Staff D", item: "BLS certificate", days: 51 },
-  { name: "Staff E", item: "Passport", days: 77 },
+  { name: "Maria Santos", item: "Professional licence", days: 12 },
+  { name: "Neha kapoor", item: "Residence visa", days: 24 },
+  { name: "Omar Farouk", item: "Emirates ID", days: 38 },
+  { name: "Lina Haddad", item: "BLS certificate", days: 51 },
+  { name: "Johan Botha", item: "Passport", days: 77 },
 ];
 
 const LEAVE_REQUESTS = [
-  { name: "Staff F", type: "Annual leave", dates: "21 Dec – 4 Jan" },
-  { name: "Staff G", type: "Sick leave", dates: "15 – 16 Dec" },
-  { name: "Staff H", type: "Emergency leave", dates: "17 – 19 Dec" },
+  { name: "Anjali Menon", type: "Annual leave", dates: "21 Dec – 4 Jan" },
+  { name: "Joseph Mathew", type: "Sick leave", dates: "15 – 16 Dec" },
+  { name: "Arjun Varma", type: "Emergency leave", dates: "17 – 19 Dec" },
 ];
 
 const PAYROLL = [
@@ -110,9 +110,9 @@ const HOLIDAYS = [
 ];
 
 const UPCOMING_LEAVE = [
-  { name: "Staff I", type: "Annual leave", dates: "20 – 31 Dec" },
-  { name: "Staff J", type: "Maternity leave", dates: "From 3 Jan" },
-  { name: "Staff K", type: "Study leave", dates: "10 – 12 Jan" },
+  { name: "Thomas Varghese", type: "Annual leave", dates: "20 – 31 Dec" },
+  { name: "Priya Raghavan", type: "Maternity leave", dates: "From 3 Jan" },
+  { name: "Arjun Varma", type: "Study leave", dates: "10 – 12 Jan" },
 ];
 
 const TRAINING = [
