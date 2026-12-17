@@ -401,7 +401,7 @@ const PayrollDetails = () => {
               {/* Logo */}
               <img 
                 src={logoUrl} 
-                alt="Supermarket Logo" 
+                alt="Mosbee Logo" 
                 className="w-10 h-10 object-contain"
                 onError={(e) => {
                   e.target.src = logoUrlAlt;
@@ -416,7 +416,7 @@ const PayrollDetails = () => {
               </div>
               <div>
                 <h1 className="text-lg md:text-xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-                  Supermarket
+                  Mosbee
                 </h1>
                 {/* <p className="text-[10px] md:text-xs text-gray-500 dark:text-gray-400 font-medium">
                   Business Solutions

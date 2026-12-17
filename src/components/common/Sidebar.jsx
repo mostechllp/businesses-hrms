@@ -324,9 +324,7 @@ const Sidebar = ({ isMobile, mobileOpen, setMobileOpen, collapsed, onToggleColla
     ? [...moduleInfo.keys(), ...Object.keys(GROUP_OF)]
     : Object.keys(permissions);
 
-  const allModules = [
-    ...new Set([...permissionSlugs, ...(isAdmin ? ALWAYS_SHOWN_MODULES : [])]),
-  ].filter(
+   const allModules = permissionSlugs.filter(
     (slug) =>
       activeRouteMap[slug] &&
       hasReadPermission(slug) &&
@@ -508,12 +506,12 @@ const Sidebar = ({ isMobile, mobileOpen, setMobileOpen, collapsed, onToggleColla
             <div className="flex items-center gap-3 min-w-0">
               <img
                 src={logo}
-                alt="Supermarket logo"
+                alt="Mosbee logo"
                 className="w-12 h-12 flex-shrink-0 object-contain rounded-lg p-1"
               />
               <div className="min-w-0 leading-tight">
-                <p className="text-white text-lg font-semibold truncate">Supermarket</p>
-                <p className="text-white/70 text-xs truncate">Supermarket HRMS</p>
+                <p className="text-white text-lg font-semibold truncate">Mosbee</p>
+                <p className="text-white/70 text-xs truncate">HRMS Solutions</p>
               </div>
             </div>
           )}

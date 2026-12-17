@@ -187,13 +187,13 @@ Date: ${today}
 
 To: ${name}
 
-Subject: Offer of Employment at Supermarket
+Subject: Offer of Employment at Mosbee
 
 Dear ${name},
 
-Welcome to Supermarket!
+Welcome to Mosbee!
 
-It was a pleasure meeting you and discussing the opportunity to join our organization. Based on our discussions, we are pleased to offer you the position of ${title} at Supermarket.
+It was a pleasure meeting you and discussing the opportunity to join our organization. Based on our discussions, we are pleased to offer you the position of ${title} at Mosbee.
 
 We are pleased to offer you a ${cycle} salary of INR ${formatMoney(
       total,
@@ -213,7 +213,7 @@ Your employment will initially be on a probation period of three (3) months. Dur
 
 ## Duties and Responsibilities
 
-As a ${title} at Supermarket, your key duties and responsibilities include:
+As a ${title} at Mosbee, your key duties and responsibilities include:
 
 - Assisting in designing, developing, and maintaining websites and web applications based on requirements.
 - Working with latest technologies under the guidance of senior developers.
@@ -225,7 +225,7 @@ As a ${title} at Supermarket, your key duties and responsibilities include:
 
 ## Acknowledgment and Acceptance
 
-I, ${name}, have read and understood the terms and conditions governing my employment with Supermarket and hereby accept this offer in full. I confirm my acceptance and agree to report for work on ${joinDateLong}.
+I, ${name}, have read and understood the terms and conditions governing my employment with Mosbee and hereby accept this offer in full. I confirm my acceptance and agree to report for work on ${joinDateLong}.
 
 Signature: ____________________
 

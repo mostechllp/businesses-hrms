@@ -5,10 +5,8 @@ import { fetchActiveEmployees } from "../store/slices/employeeSlice";
 import { fetchDashboard } from "../store/slices/dashboardSlice";
 import LeavesTodayChart from "../components/dashboard/LeavesTodayChart";
 import WeeklyAttendanceChart from "../components/dashboard/WeeklyAttendanceChart";
-import RecentTasksList from "../components/dashboard/RecentTasksList";
-import DepartmentDistributionChart from "../components/dashboard/DepartmentDistributionChart";
 
-// ─── COLOR PALETTE (supermarket: fresh green + orange accent) ─────────────
+// ─── COLOR PALETTE (Mosbee: fresh green + orange accent) ─────────────
 export const COLORS = {
   blue: "#1d6fb8",
   aqua: "#2e8b3d",
@@ -118,6 +116,35 @@ const TRAINING = [
   { course: "Manual handling", done: 40, due: 64 },
 ];
 
+// Shown only while the API has no weekly attendance or leaves for today
+const DEMO_WEEK = [
+  { day: "Mon", present: 54, late: 4, absent: 3, leave: 3 },
+  { day: "Tue", present: 55, late: 3, absent: 3, leave: 3 },
+  { day: "Wed", present: 56, late: 3, absent: 2, leave: 3 },
+  { day: "Thu", present: 53, late: 5, absent: 3, leave: 3 },
+  { day: "Fri", present: 51, late: 6, absent: 4, leave: 3 },
+  { day: "Sat", present: 49, late: 6, absent: 5, leave: 4 },
+  { day: "Sun", present: 52, late: 5, absent: 4, leave: 3 },
+];
+
+const DEMO_LEAVES_TODAY = [
+  { name: "Anjali Menon", type: "Annual leave", until: "Until 21 Dec" },
+  { name: "Joseph Mathew", type: "Sick leave", until: "Until 16 Dec" },
+  { name: "Arjun Varma", type: "Emergency leave", until: "Until 19 Dec" },
+  { name: "Thomas Varghese", type: "Annual leave", until: "Until 31 Dec" },
+  { name: "Lina Haddad", type: "Sick leave", until: "Until 15 Dec" },
+];
+
+// True when the value holds any number above zero (so zero-filled data counts as empty)
+const hasPositive = (v) =>
+  typeof v === "number"
+    ? v > 0
+    : Array.isArray(v)
+      ? v.some(hasPositive)
+      : v && typeof v === "object"
+        ? Object.values(v).some(hasPositive)
+        : false;
+
 // ─── UI PARTS ─────────────────────────────────────────────────────────────
 const Panel = ({ title, sample, note, className = "", children }) => (
   <section
@@ -147,11 +174,66 @@ const Vital = ({ label, value, note, icon, color }) => (
   </div>
 );
 
+const WEEK_SERIES = [
+  ["present", "Present", COLORS.aqua],
+  ["late", "Late", COLORS.yellow],
+  ["absent", "Absent", COLORS.red],
+  ["leave", "On leave", COLORS.violet],
+];
+
+const WeeklyAttendanceDemo = () => {
+  const total = 64;
+  return (
+    <Panel title="Weekly attendance" sample className="h-full">
+      <div className="flex h-44 items-end gap-2 sm:gap-4" role="img" aria-label="Sample weekly attendance by day">
+        {DEMO_WEEK.map((d) => (
+          <div key={d.day} className="flex h-full flex-1 flex-col justify-end text-center">
+            <div className="mb-1 text-xs tabular-nums text-slate-500 dark:text-slate-400">{d.present}</div>
+            <div className="flex flex-col-reverse overflow-hidden rounded-t" style={{ height: "80%" }}>
+              {WEEK_SERIES.map(([key, label, color]) => (
+                <div key={key} title={`${label}: ${d[key]}`} style={{ height: `${(d[key] / total) * 100}%`, background: color }} />
+              ))}
+            </div>
+            <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">{d.day}</div>
+          </div>
+        ))}
+      </div>
+      <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+        {WEEK_SERIES.map(([key, label, color]) => (
+          <li key={key} className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm" style={{ background: color }} />
+            {label}
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+};
+
+const LeavesTodayDemo = () => (
+  <Panel title="Leaves today" sample className="h-full">
+    <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+      {DEMO_LEAVES_TODAY.map((l) => (
+        <li key={l.name} className="flex items-center gap-3 py-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-50 dark:bg-[#14532d] text-xs font-semibold text-green-800 dark:text-green-100">
+            {getInitials(l.name)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{l.name}</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">{l.type}</div>
+          </div>
+          <span className="text-xs text-slate-600 dark:text-slate-300">{l.until}</span>
+        </li>
+      ))}
+    </ul>
+  </Panel>
+);
+
 // ─── DASHBOARD ────────────────────────────────────────────────────────────
 const Dashboard = () => {
   const dispatch = useDispatch();
   const { user } = useSelector((state) => state.auth);
-  const { stats, charts, recentData, tasks, loading } = useSelector((state) => state.dashboard);
+  const { stats, charts, recentData, loading } = useSelector((state) => state.dashboard);
 
   useEffect(() => {
     dispatch(fetchDashboard());
@@ -171,6 +253,7 @@ const Dashboard = () => {
   const late = stats?.today?.late || 0;
   const absent = stats?.today?.absent || 0;
   const onLeave = recentData?.leaves_today?.length || 0;
+  const weeklyData = charts?.weekly_attendance || null;
   const attendance = totalStaff ? Math.min(100, Math.round((onDuty / totalStaff) * 100)) : 0;
 
   const startOfToday = new Date().setHours(0, 0, 0, 0);
@@ -189,7 +272,7 @@ const Dashboard = () => {
       <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
         <header className="flex flex-wrap items-center justify-between gap-3 bg-[#1f6b35] px-4 py-4 md:px-5 text-white border-l-4 border-[#f26b21]">
           <div>
-            <h1 className="text-xl font-semibold">Supermarket HRMS</h1>
+            <h1 className="text-xl font-semibold">Mosbee HRMS</h1>
             <p className="text-sm text-green-100">
               Store workforce overview, {today}
               {user?.name ? `. Signed in as ${user.name}` : ""}
@@ -349,19 +432,13 @@ const Dashboard = () => {
         </Panel>
       </div>
 
-      {/* Live charts */}
+      {/* Weekly attendance + leaves today: live data when available, sample otherwise */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-5">
         <div className="min-w-0 overflow-hidden">
-          <WeeklyAttendanceChart data={charts?.weekly_attendance || null} />
+          {hasPositive(weeklyData) ? <WeeklyAttendanceChart data={weeklyData} /> : <WeeklyAttendanceDemo />}
         </div>
         <div className="min-w-0 overflow-hidden">
-          <DepartmentDistributionChart employees={recentData?.employees || []} />
-        </div>
-        <div className="min-w-0 overflow-hidden">
-          <LeavesTodayChart leavesToday={recentData?.leaves_today || []} />
-        </div>
-        <div className="min-w-0 overflow-hidden">
-          <RecentTasksList tasks={tasks || []} />
+          {onLeave > 0 ? <LeavesTodayChart leavesToday={recentData.leaves_today} /> : <LeavesTodayDemo />}
         </div>
       </div>
     </div>
