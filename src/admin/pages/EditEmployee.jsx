@@ -106,7 +106,7 @@ const EditEmployee = () => {
       employee_id: "",
       type: "employee",
       joining_date: "",
-      currency: "INR",
+      currency: "AED",
       payment_cycle: "Monthly",
       dob: "",
       gender: "male",

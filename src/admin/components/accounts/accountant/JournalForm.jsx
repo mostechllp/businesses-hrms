@@ -111,7 +111,7 @@ const JournalForm = () => {
     referenceNumber: "",
     notes: "",
     reportingMethod: "Accrual and Cash",
-    currency: "INR",
+    currency: "AED",
     lines: [emptyLine("1"), emptyLine("2")],
   });
 
@@ -145,7 +145,7 @@ const JournalForm = () => {
         referenceNumber: selectedJournal.referenceNumber || "",
         notes: selectedJournal.notes || "",
         reportingMethod: selectedJournal.reportingMethod || "Accrual and Cash",
-        currency: selectedJournal.currency || "INR",
+        currency: selectedJournal.currency || "AED",
         lines:
           selectedJournal.lines?.length >= 2
             ? selectedJournal.lines.map((l) => ({

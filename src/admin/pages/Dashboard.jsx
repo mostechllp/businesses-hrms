@@ -8,31 +8,31 @@ import WeeklyAttendanceChart from "../components/dashboard/WeeklyAttendanceChart
 import RecentTasksList from "../components/dashboard/RecentTasksList";
 import DepartmentDistributionChart from "../components/dashboard/DepartmentDistributionChart";
 
-// ─── COLOR PALETTE (Metrostarcare: sidebar navy, deep green, logo red) ─────────────────────────────────────────────
+// ─── COLOR PALETTE (supermarket: fresh green + orange accent) ─────────────
 export const COLORS = {
   blue: "#1d6fb8",
-  aqua: "#1f7a63",
-  yellow: "#d99100",
-  violet: "#5b5bb5",
-  red: "#d92d35",
-  green: "#2e8b57",
-  orange: "#e8743b",
+  aqua: "#2e8b3d",
+  yellow: "#f5a300",
+  violet: "#6b5bb5",
+  red: "#e03e2f",
+  green: "#2e8b3d",
+  orange: "#f26b21",
   purple: "#7c6bc4",
   pink: "#cf5c8a",
   cyan: "#1799b5",
 };
 
 export const STATUS_COLORS = {
-  "On time": "#1f7a63",
-  Late: "#d99100",
-  Absent: "#d92d35",
+  "On time": "#2e8b3d",
+  Late: "#f5a300",
+  Absent: "#e03e2f",
   WFH: "#1d6fb8",
-  Leave: "#5b5bb5",
+  Leave: "#6b5bb5",
 };
 
 export const CHART_COLORS = [
-  "#1f7a63", "#1d6fb8", "#d99100", "#d92d35", "#5b5bb5",
-  "#e8743b", "#7c6bc4", "#cf5c8a", "#1799b5", "#2e8b57",
+  "#2e8b3d", "#f26b21", "#1d6fb8", "#f5a300", "#e03e2f",
+  "#6b5bb5", "#1799b5", "#cf5c8a", "#7c6bc4", "#8bc34a",
 ];
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────
@@ -58,30 +58,26 @@ export const formatDateDisplay = (dateString) => {
   if (!dateString) return "-";
   const date = new Date(dateString);
   if (Number.isNaN(date.getTime())) return dateString;
-  return date.toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 };
 
 // ─── SAMPLE HR DATA (replace with API data when endpoints exist) ──────────
 const COVERAGE = [
-  { dept: "General medicine", present: 6, rostered: 7 },
-  { dept: "Paediatrics", present: 3, rostered: 3 },
-  { dept: "Gynaecology", present: 2, rostered: 3 },
-  { dept: "Orthopaedics", present: 2, rostered: 2 },
-  { dept: "Dermatology and cosmetology", present: 3, rostered: 4 },
-  { dept: "ENT and ophthalmology", present: 3, rostered: 4 },
-  { dept: "Laboratory and radiology", present: 5, rostered: 6 },
-  { dept: "Pharmacy", present: 2, rostered: 4 },
+  { dept: "Checkout and cashiers", present: 13, rostered: 16 },
+  { dept: "Grocery shelves", present: 9, rostered: 10 },
+  { dept: "Fruit and vegetables", present: 5, rostered: 6 },
+  { dept: "Butchery and fish", present: 3, rostered: 4 },
+  { dept: "Bakery", present: 5, rostered: 5 },
+  { dept: "Dairy and frozen", present: 2, rostered: 3 },
+  { dept: "Stockroom and receiving", present: 4, rostered: 6 },
+  { dept: "Customer service", present: 3, rostered: 3 },
 ];
 
 const EXPIRIES = [
-  { name: "Maria Santos", item: "Professional licence", days: 12 },
-  { name: "Neha kapoor", item: "Residence visa", days: 24 },
+  { name: "Maria Santos", item: "Food handler certificate", days: 12 },
+  { name: "Neha Kapoor", item: "Residence visa", days: 24 },
   { name: "Omar Farouk", item: "Emirates ID", days: 38 },
-  { name: "Lina Haddad", item: "BLS certificate", days: 51 },
+  { name: "Lina Haddad", item: "Health card", days: 51 },
   { name: "Johan Botha", item: "Passport", days: 77 },
 ];
 
@@ -116,22 +112,22 @@ const UPCOMING_LEAVE = [
 ];
 
 const TRAINING = [
-  { course: "Basic life support", done: 42, due: 48 },
-  { course: "Infection control", done: 45, due: 48 },
-  { course: "Fire safety", done: 33, due: 48 },
-  { course: "Patient data privacy", done: 38, due: 48 },
+  { course: "Food safety (HACCP)", done: 52, due: 64 },
+  { course: "Fire safety", done: 48, due: 64 },
+  { course: "Cash handling", done: 22, due: 24 },
+  { course: "Manual handling", done: 40, due: 64 },
 ];
 
 // ─── UI PARTS ─────────────────────────────────────────────────────────────
 const Panel = ({ title, sample, note, className = "", children }) => (
   <section
-    className={`min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 md:p-5 ${className}`}
+    className={`min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 border-t-4 border-t-[#2e8b3d] bg-white dark:bg-slate-800 p-4 md:p-5 ${className}`}
   >
     <div className="flex items-center justify-between gap-3 mb-4">
       <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">{title}</h2>
       {note && <span className="shrink-0 text-xs text-slate-500">{note}</span>}
       {sample && (
-        <span className="shrink-0 rounded-md border border-dashed border-amber-400 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-300">
+        <span className="shrink-0 rounded-md border border-dashed border-orange-400 px-2 py-0.5 text-xs text-orange-700 dark:text-orange-300">
           Sample data
         </span>
       )}
@@ -165,7 +161,7 @@ const Dashboard = () => {
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64" role="status" aria-label="Loading dashboard">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#1f7a63]" />
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#2e8b3d]" />
       </div>
     );
   }
@@ -185,39 +181,35 @@ const Dashboard = () => {
     .filter((h) => h.daysAway >= 0)
     .slice(0, 5);
 
-  const today = new Date().toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
+  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
   return (
     <div className="dashboard-container space-y-4 md:space-y-5">
       {/* Header + live vitals */}
       <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
-        <header className="flex flex-wrap items-center justify-between gap-3 bg-[#111827] px-4 py-4 md:px-5 text-white border-l-4 border-[#d92d35]">
+        <header className="flex flex-wrap items-center justify-between gap-3 bg-[#1f6b35] px-4 py-4 md:px-5 text-white border-l-4 border-[#f26b21]">
           <div>
-            <h1 className="text-xl font-semibold">Metrostarcare</h1>
-            <p className="text-sm text-slate-300">
-              Hospital HRMS, {today}
+            <h1 className="text-xl font-semibold">Supermarket HRMS</h1>
+            <p className="text-sm text-green-100">
+              Store workforce overview, {today}
               {user?.name ? `. Signed in as ${user.name}` : ""}
             </p>
           </div>
-          <div className="w-full sm:w-64 rounded-xl bg-[#173b34] p-3">
+          <div className="w-full sm:w-64 rounded-xl bg-[#14532d] p-3">
             <div className="flex justify-between text-sm">
               <span>Attendance today</span>
               <span className="font-semibold tabular-nums">{attendance}%</span>
             </div>
             <div className="mt-2 h-2 rounded-full bg-black/30">
-              <div className="h-2 rounded-full bg-emerald-300" style={{ width: `${attendance}%` }} />
+              <div className="h-2 rounded-full bg-orange-300" style={{ width: `${attendance}%` }} />
             </div>
           </div>
         </header>
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-px bg-slate-200 dark:bg-slate-700">
-          <Vital label="Total employees" value={totalStaff} note="On the rolls" icon="fas fa-user-md" color={COLORS.blue} />
+          <Vital label="Total employees" value={totalStaff} note="On the rolls" icon="fas fa-store" color={COLORS.blue} />
           <Vital label="Punched in" value={onDuty} note="So far today" icon="fas fa-fingerprint" color={COLORS.aqua} />
           <Vital label="Late" value={late} note="Arrivals today" icon="fas fa-clock" color={COLORS.yellow} />
-          <Vital label="Absent" value={absent} note="Check clinic cover" icon="fas fa-user-slash" color={COLORS.red} />
+          <Vital label="Absent" value={absent} note="Check store cover" icon="fas fa-user-slash" color={COLORS.red} />
           <div className="col-span-2 lg:col-span-1">
             <Vital label="On leave" value={onLeave} note="Today" icon="fas fa-calendar-minus" color={COLORS.violet} />
           </div>
@@ -229,21 +221,19 @@ const Dashboard = () => {
         <Panel title="Department cover today" sample className="xl:col-span-2">
           <div className="grid sm:grid-cols-2 gap-x-8 gap-y-4">
             {COVERAGE.map((c) => {
-              const short = c.rostered - c.present;
+              const missing = c.rostered - c.present;
               return (
                 <div key={c.dept}>
                   <div className="flex justify-between gap-3 text-sm text-slate-700 dark:text-slate-200">
                     <span className="truncate">{c.dept}</span>
-                    <span className="shrink-0 tabular-nums">
-                      {c.present} of {c.rostered}
-                    </span>
+                    <span className="shrink-0 tabular-nums">{c.present} of {c.rostered}</span>
                   </div>
                   <div className="mt-1.5 h-2 rounded-full bg-slate-100 dark:bg-slate-700">
                     <div
                       className="h-2 rounded-full"
                       style={{
                         width: `${(c.present / c.rostered) * 100}%`,
-                        background: short === 0 ? COLORS.aqua : short === 1 ? COLORS.yellow : COLORS.red,
+                        background: missing === 0 ? COLORS.aqua : missing === 1 ? COLORS.yellow : COLORS.red,
                       }}
                     />
                   </div>
@@ -261,10 +251,7 @@ const Dashboard = () => {
                   <div className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{c.item}</div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">{c.name}</div>
                 </div>
-                <span
-                  className="shrink-0 text-sm font-semibold tabular-nums"
-                  style={{ color: c.days <= 30 ? COLORS.red : COLORS.yellow }}
-                >
+                <span className="shrink-0 text-sm font-semibold tabular-nums" style={{ color: c.days <= 30 ? COLORS.red : COLORS.orange }}>
                   {c.days} days
                 </span>
               </li>
@@ -279,7 +266,7 @@ const Dashboard = () => {
           <ul className="divide-y divide-slate-100 dark:divide-slate-700">
             {LEAVE_REQUESTS.map((r) => (
               <li key={r.name} className="flex items-center gap-3 py-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 dark:bg-[#173b34] text-xs font-semibold text-emerald-800 dark:text-emerald-100">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-50 dark:bg-[#14532d] text-xs font-semibold text-green-800 dark:text-green-100">
                   {getInitials(r.name)}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -324,9 +311,7 @@ const Dashboard = () => {
                 </span>
               </li>
             ))}
-            {holidays.length === 0 && (
-              <li className="py-2 text-sm text-slate-500">Add next year’s holiday dates.</li>
-            )}
+            {holidays.length === 0 && <li className="py-2 text-sm text-slate-500">Add next year’s holiday dates.</li>}
           </ul>
         </Panel>
       </div>
@@ -353,15 +338,10 @@ const Dashboard = () => {
               <div key={t.course}>
                 <div className="flex justify-between gap-3 text-sm text-slate-700 dark:text-slate-200">
                   <span>{t.course}</span>
-                  <span className="tabular-nums">
-                    {t.done} of {t.due}
-                  </span>
+                  <span className="tabular-nums">{t.done} of {t.due}</span>
                 </div>
                 <div className="mt-1.5 h-2 rounded-full bg-slate-100 dark:bg-slate-700">
-                  <div
-                    className="h-2 rounded-full"
-                    style={{ width: `${(t.done / t.due) * 100}%`, background: COLORS.aqua }}
-                  />
+                  <div className="h-2 rounded-full" style={{ width: `${(t.done / t.due) * 100}%`, background: COLORS.orange }} />
                 </div>
               </div>
             ))}

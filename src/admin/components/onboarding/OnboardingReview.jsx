@@ -448,7 +448,7 @@ const OnboardingReview = () => {
                       Basic Salary
                     </p>
                     <p className="text-sm font-bold text-gray-900 dark:text-white">
-                      {employeeDetails.currency || "INR"}{" "}
+                      {employeeDetails.currency || "AED"}{" "}
                       {parseFloat(
                         employeeDetails.basicSalary || 0,
                       ).toLocaleString(undefined, {
@@ -462,7 +462,7 @@ const OnboardingReview = () => {
                       Other Allowance
                     </p>
                     <p className="text-sm font-bold text-gray-900 dark:text-white">
-                      {employeeDetails.currency || "INR"}{" "}
+                      {employeeDetails.currency || "AED"}{" "}
                       {parseFloat(
                         employeeDetails.otherAllowance || 0,
                       ).toLocaleString(undefined, {
@@ -482,7 +482,7 @@ const OnboardingReview = () => {
                         color: "var(--primary-text)",
                       }}
                     >
-                      {employeeDetails.currency || "INR"}{" "}
+                      {employeeDetails.currency || "AED"}{" "}
                       {parseFloat(
                         employeeDetails.totalMonthlySalary || 0,
                       ).toLocaleString(undefined, {
@@ -517,7 +517,7 @@ const OnboardingReview = () => {
                               {comp.name}
                             </span>
                             <span className="text-xs font-bold text-gray-900 dark:text-white shrink-0 ml-2">
-                              {employeeDetails.currency || "INR"}{" "}
+                              {employeeDetails.currency || "AED"}{" "}
                               {comp.price.toLocaleString(undefined, {
                                 minimumFractionDigits: 2,
                                 maximumFractionDigits: 2,

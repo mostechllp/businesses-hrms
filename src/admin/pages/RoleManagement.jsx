@@ -161,12 +161,12 @@ function RoleManagement() {
                 <h2 className="text-lg md:text-2xl font-bold gradient-heading bg-clip-text text-transparent">
                     Roles
                 </h2>
-                <button
+                {/* <button
                     onClick={() => navigate("/admin/modules")}
                     className="flex items-center gap-2 px-4 py-2 bg-green-500 hover:bg-green-600 text-white text-sm font-semibold rounded-lg shadow transition-all"
                 >
                     <i className="fas fa-plus"></i> Add Module
-                </button>
+                </button> */}
             </div>
 
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 md:gap-6">

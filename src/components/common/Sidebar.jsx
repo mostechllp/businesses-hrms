@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
-import logo from "../../../public/logo.webp";
+import logo from "../../../public/logo.png";
 import { useMenuVisibility } from "../../context/MenuVisibilityContext";
 
 // ─── ROUTES ───────────────────────────────────────────────────────────────
@@ -215,24 +215,41 @@ const PARENT_MENU_CONFIG = {
   },
 };
 
-// ─── HOSPITAL MENUS (group the permission-based modules) ──────────────────
+// ─── MENU GROUPS ──────────────────────────────────────────────────────────
+// Only the grouping is configured here. A "my-x" module joins the group of
+// "x" automatically, and a module that belongs to no group stays a single link.
 const group = (slug, label, icon, order, modules) => ({ slug, label, icon, order, modules });
 
-const HOSPITAL_GROUPS = [
+const MENU_GROUPS = [
   group("grp-workforce", "Workforce Management", "fas fa-users", 2,
-    ["employees", "onboarding", "offboarding", "warnings", "my-warnings"]),
+    ["employees", "onboarding", "offboarding", "warnings"]),
   group("grp-attendance", "Attendance & Time", "fas fa-fingerprint", 3,
-    ["attendance", "attendance-requests", "my-attendance-requests", "wfh-requests", "employee-schedules",]),
-  group("grp-leave", "Leave Management", "fas fa-calendar-check", 4, ["leaves", "my-leaves"]),
-  group("grp-payroll", "Payroll", "fas fa-money-check-dollar", 5, ["payroll", "my-payroll"]),
+    ["attendance", "attendance-requests", "wfh-requests", "employee-schedules"]),
+  group("grp-leave", "Leave Management", "fas fa-calendar-check", 4, ["leaves"]),
+  group("grp-payroll", "Payroll", "fas fa-money-check-dollar", 5, ["payroll"]),
   group("grp-documents", "Employee Documents", "fas fa-folder-open", 6, ["documents"]),
   group("grp-duties", "Duties & Projects", "fas fa-clipboard-list", 7,
-    ["projects", "project-tasks", "task-reports", "my-tasks"]),
-  group("grp-meetings", "Meetings", "fas fa-calendar-days", 8, ["meetings", "my-meetings"]),
+    ["projects", "project-tasks", "task-reports", "tasks"]),
+  group("grp-meetings", "Meetings", "fas fa-calendar-days", 8, ["meetings"]),
   group("grp-reports", "HR Reports", "fas fa-chart-column", 40, ["reports"]),
   group("grp-admin", "Administration", "fas fa-user-shield", 50,
     ["organizations", "roles", "settings"]),
 ];
+
+const GROUP_OF = Object.fromEntries(
+  MENU_GROUPS.flatMap((g) => g.modules.map((slug) => [slug, g.slug])),
+);
+const baseSlug = (slug) => slug.replace(/^my-/, "");
+const groupFor = (slug) => GROUP_OF[slug] || GROUP_OF[baseSlug(slug)];
+
+// Labels come from the API's sidebar_modules; otherwise they're made from the slug
+const ACRONYMS = { wfh: "WFH", crm: "CRM", hr: "HR" };
+const LABEL_OVERRIDES = { "my-tasks": "My Task Reports" };
+const titleCase = (slug) =>
+  slug
+    .split("-")
+    .map((w) => ACRONYMS[w] || w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
 
 // These paths are prefixes of sibling routes, so they must match exactly
 const EXACT_PATHS = [
@@ -241,17 +258,15 @@ const EXACT_PATHS = [
 ];
 
 const groupModules = (singles, pathname) => {
-  const bySlug = new Map(singles.map((item) => [item.slug, item]));
-  const used = new Set();
-
-  const groups = HOSPITAL_GROUPS.map(({ modules, ...parent }) => {
-    const children = modules
-      .filter((slug) => bySlug.has(slug))
-      .map((slug) => {
-        used.add(slug);
-        const item = bySlug.get(slug);
-        return { ...item, end: EXACT_PATHS.includes(item.path), children: null };
-      });
+  const groups = MENU_GROUPS.map(({ modules, ...parent }) => {
+    const position = (slug) => {
+      const i = modules.indexOf(slug);
+      return i >= 0 ? i : modules.indexOf(baseSlug(slug)) + 0.5;
+    };
+    const children = singles
+      .filter((item) => groupFor(item.slug) === parent.slug)
+      .sort((a, b) => position(a.slug) - position(b.slug))
+      .map((item) => ({ ...item, end: EXACT_PATHS.includes(item.path), children: null }));
     const isActive = children.some(
       (c) => pathname === c.path || (!c.end && pathname.startsWith(`${c.path}/`)),
     );
@@ -259,7 +274,7 @@ const groupModules = (singles, pathname) => {
   }).filter((parent) => parent.children.length > 0);
 
   // Ungrouped modules (Dashboard and any new ones) stay as single links
-  return [...singles.filter((item) => !used.has(item.slug)), ...groups];
+  return [...singles.filter((item) => !groupFor(item.slug)), ...groups];
 };
 
 const getAllSlugs = (children) =>
@@ -301,15 +316,23 @@ const Sidebar = ({ isMobile, mobileOpen, setMobileOpen, collapsed, onToggleColla
     hasAllPermissions ||
     config.permissionKeys.some((key) => permissions[key]?.read === true);
 
-  const allModules = (user?.sidebar_modules || [])
-    .filter(
-      (mod) =>
-        mod.status === "active" &&
-        activeRouteMap[mod.slug] &&
-        hasReadPermission(mod.slug) &&
-        !(isAdmin && HIDDEN_FOR_ADMIN.includes(mod.slug)),
-    )
-    .map((mod) => mod.slug);
+    // Menu items come from the permission slugs in the login response
+  const moduleInfo = new Map((user?.sidebar_modules || []).map((m) => [m.slug, m]));
+
+  // Users with full access have no per-slug keys, so use the known modules
+  const permissionSlugs = hasAllPermissions
+    ? [...moduleInfo.keys(), ...Object.keys(GROUP_OF)]
+    : Object.keys(permissions);
+
+  const allModules = [
+    ...new Set([...permissionSlugs, ...(isAdmin ? ALWAYS_SHOWN_MODULES : [])]),
+  ].filter(
+    (slug) =>
+      activeRouteMap[slug] &&
+      hasReadPermission(slug) &&
+      (moduleInfo.get(slug)?.status ?? "active") === "active" &&
+      !(isAdmin && HIDDEN_FOR_ADMIN.includes(slug)),
+  );
 
   const buildNavItems = () => {
     const processedSlugs = new Set();
@@ -362,23 +385,13 @@ const Sidebar = ({ isMobile, mobileOpen, setMobileOpen, collapsed, onToggleColla
       getAllSlugs(config.children).forEach((s) => processedSlugs.add(s));
     });
 
-    allModules.forEach((slug) => {
+        allModules.forEach((slug) => {
       if (processedSlugs.has(slug) || ALL_PARENT_CHILD_SLUGS.includes(slug)) return;
-
-      const module = user?.sidebar_modules?.find((m) => m.slug === slug);
-      let moduleName = module?.name || slug;
-
-      if (moduleName === "My Tasks" || slug === "my-tasks") moduleName = "My Task Reports";
-      if (slug === "project-tasks") moduleName = "Project Tasks";
-      if (slug === "warnings") moduleName = "Warnings";
-      if (slug === "my-warnings") moduleName = "My Warnings";
-      if (slug === "my-subscription") moduleName = "My Subscription";
-      if (slug === "employee-schedules") moduleName = "Employee Schedule";
 
       standaloneItems.push({
         type: "single",
         slug,
-        label: moduleName,
+        label: LABEL_OVERRIDES[slug] || moduleInfo.get(slug)?.name || titleCase(slug),
         path: activeRouteMap[slug],
         icon: ICON_MAP[slug] || "fas fa-circle",
         order: MODULE_ORDER[slug] || 30,
@@ -495,12 +508,12 @@ const Sidebar = ({ isMobile, mobileOpen, setMobileOpen, collapsed, onToggleColla
             <div className="flex items-center gap-3 min-w-0">
               <img
                 src={logo}
-                alt="Metrostarcare logo"
+                alt="Supermarket logo"
                 className="w-12 h-12 flex-shrink-0 object-contain rounded-lg p-1"
               />
               <div className="min-w-0 leading-tight">
-                <p className="text-white text-lg font-semibold truncate">Metrostarcare</p>
-                <p className="text-white/70 text-xs truncate">Hospital HRMS</p>
+                <p className="text-white text-lg font-semibold truncate">Supermarket</p>
+                <p className="text-white/70 text-xs truncate">Supermarket HRMS</p>
               </div>
             </div>
           )}

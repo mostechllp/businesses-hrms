@@ -27,7 +27,7 @@ const CURRENCY_LOCALES = {
   CAD: "en-CA",
 };
 
-export const money = (n, d = 0, currency = "INR") => {
+export const money = (n, d = 0, currency = "AED") => {
   const symbol = CURRENCY_SYMBOLS[currency] ?? `${currency} `;
   const locale = CURRENCY_LOCALES[currency] ?? "en-US";
   const v = Math.abs(Number(n) || 0).toLocaleString(locale, {

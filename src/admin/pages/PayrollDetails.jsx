@@ -317,7 +317,7 @@ const PayrollDetails = () => {
   const leaveDetails = leaveSummary.details || leaveDeductions?.leaves || [];
 
   // Logo URL
-  const logoUrl = "/logo.webp";
+  const logoUrl = "/logo.png";
   const logoUrlAlt = "/favicon.ico";
 
   return (
@@ -401,7 +401,7 @@ const PayrollDetails = () => {
               {/* Logo */}
               <img 
                 src={logoUrl} 
-                alt="Metrostarcare Logo" 
+                alt="Supermarket Logo" 
                 className="w-10 h-10 object-contain"
                 onError={(e) => {
                   e.target.src = logoUrlAlt;
@@ -416,7 +416,7 @@ const PayrollDetails = () => {
               </div>
               <div>
                 <h1 className="text-lg md:text-xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-                  Metrostarcare
+                  Supermarket
                 </h1>
                 {/* <p className="text-[10px] md:text-xs text-gray-500 dark:text-gray-400 font-medium">
                   Business Solutions
