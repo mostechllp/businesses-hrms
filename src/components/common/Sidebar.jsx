@@ -208,7 +208,8 @@ const PARENT_MENU_CONFIG = {
       ]),
       link("accounts-reports", "Reports", "accounts/reports"),
       link("account-documents", "Documents", "accounts/documents"),
-      link("accounts-settings", "Menu Settings", "accounts/settings"),
+      // link("accounts-settings", "Menu Settings", "accounts/settings"),
+      link("accounts-settings", "All Settings", "accounts/all-settings"),
     ],
   },
   subscriptions: {

@@ -14,10 +14,23 @@ import {
   clearError,
 } from "../../store/slices/accounts/recurringBillsSlice";
 import {
-  Plus, ChevronDown, CheckCircle2, FileText,
-  Edit2, X, ArrowRight, RefreshCw, Eye, Trash2,
-  Search, ArrowUpDown, Repeat, Columns, AlertCircle,
-  Download, Upload,
+  Plus,
+  ChevronDown,
+  CheckCircle2,
+  FileText,
+  Edit2,
+  X,
+  ArrowRight,
+  RefreshCw,
+  Eye,
+  Trash2,
+  Search,
+  ArrowUpDown,
+  Repeat,
+  Columns,
+  AlertCircle,
+  Download,
+  Upload,
 } from "lucide-react";
 import ConfirmModal from "../../components/common/ConfirmModal";
 import CustomizeColumnsModal from "../../../components/common/CustomizeColumnsModal";
@@ -50,6 +63,14 @@ const downloadBlob = (blob, filename) => {
   a.click();
   a.remove();
   setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+};
+
+// Format amount using the currency from API (e.g. "AED 44.00")
+const formatMoney = (value, currency) => {
+  const n = Number(value);
+  const safe = Number.isFinite(n) ? n : 0;
+  const code = (currency || "AED").toUpperCase();
+  return `${code} ${safe.toFixed(2)}`;
 };
 
 const ALL_COLUMNS = [
@@ -86,10 +107,14 @@ const SectionLabel = ({ children }) => (
 
 const IconAction = ({ icon: Icon, label, onClick, tone = "default" }) => {
   const tones = {
-    default: "text-gray-400 hover:text-gray-900 hover:bg-gray-100 dark:hover:text-gray-100 dark:hover:bg-gray-700",
-    danger: "text-red-500 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-900/30",
-    primary: "text-blue-500 hover:text-blue-700 hover:bg-blue-50 dark:text-blue-400 dark:hover:text-blue-300 dark:hover:bg-blue-900/30",
-    warning: "text-orange-500 hover:text-orange-700 hover:bg-orange-50 dark:text-orange-400 dark:hover:text-orange-300 dark:hover:bg-orange-900/30",
+    default:
+      "text-gray-400 hover:text-gray-900 hover:bg-gray-100 dark:hover:text-gray-100 dark:hover:bg-gray-700",
+    danger:
+      "text-red-500 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-900/30",
+    primary:
+      "text-blue-500 hover:text-blue-700 hover:bg-blue-50 dark:text-blue-400 dark:hover:text-blue-300 dark:hover:bg-blue-900/30",
+    warning:
+      "text-orange-500 hover:text-orange-700 hover:bg-orange-50 dark:text-orange-400 dark:hover:text-orange-300 dark:hover:bg-orange-900/30",
   };
   return (
     <button
@@ -105,9 +130,12 @@ const IconAction = ({ icon: Icon, label, onClick, tone = "default" }) => {
 
 const StatusPill = ({ status }) => {
   const styles = {
-    Active:  "bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400",
-    Stopped: "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300",
-    Draft:   "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300",
+    Active:
+      "bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400",
+    Stopped:
+      "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300",
+    Draft:
+      "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300",
   };
   return (
     <span
@@ -125,7 +153,9 @@ const Metric = ({ label, value, accent }) => (
     </p>
     <p
       className={`text-lg font-bold tabular-nums ${
-        accent ? "text-green-600 dark:text-green-400" : "text-gray-800 dark:text-gray-50"
+        accent
+          ? "text-green-600 dark:text-green-400"
+          : "text-gray-800 dark:text-gray-50"
       }`}
     >
       {value}
@@ -178,7 +208,7 @@ const RecurringBillsPage = () => {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState(
-    ALL_COLUMNS.reduce((acc, col) => ({ ...acc, [col.id]: true }), {})
+    ALL_COLUMNS.reduce((acc, col) => ({ ...acc, [col.id]: true }), {}),
   );
 
   const toggleColumn = (id) => {
@@ -195,7 +225,12 @@ const RecurringBillsPage = () => {
   }, [dispatch]);
 
   // Clear any stale error on unmount
-  useEffect(() => () => { dispatch(clearError()); }, [dispatch]);
+  useEffect(
+    () => () => {
+      dispatch(clearError());
+    },
+    [dispatch],
+  );
 
   // Filtering & Sorting Logic
   const processedBills = useMemo(() => {
@@ -255,7 +290,9 @@ const RecurringBillsPage = () => {
   const handleGenerateBill = async () => {
     if (!selectedBill) return;
     try {
-      const res = await dispatch(generateRecurringBillNow(selectedBill.id)).unwrap();
+      const res = await dispatch(
+        generateRecurringBillNow(selectedBill.id),
+      ).unwrap();
       if (res.profile) {
         setSelectedBill(res.profile);
       }
@@ -265,7 +302,12 @@ const RecurringBillsPage = () => {
         showToast(res.message || "Bill generated successfully", "success");
       }
     } catch (e) {
-      showToast(typeof e === "string" ? e : e?.message || "Failed to generate bill", "error");
+      showToast(
+        typeof e === "string"
+          ? e
+          : e?.message || "Failed to generate bill",
+        "error",
+      );
     }
   };
 
@@ -277,12 +319,17 @@ const RecurringBillsPage = () => {
         updateRecurringBillStatus({
           id: selectedBill.id,
           status: nextStatus,
-        })
+        }),
       ).unwrap();
       setSelectedBill(updated);
       showToast(`Profile ${nextStatus.toLowerCase()}`, "success");
     } catch (e) {
-      showToast(typeof e === "string" ? e : e?.message || "Failed to update status", "error");
+      showToast(
+        typeof e === "string"
+          ? e
+          : e?.message || "Failed to update status",
+        "error",
+      );
     }
   };
 
@@ -293,7 +340,7 @@ const RecurringBillsPage = () => {
         status: statusFilter !== "all" ? statusFilter : undefined,
         sort: sortBy,
         format: format === "excel" ? "xlsx" : format,
-      })
+      }),
     );
 
     if (exportRecurringBills.fulfilled.match(result)) {
@@ -321,37 +368,66 @@ const RecurringBillsPage = () => {
   const handleDownloadTemplate = async (format = "csv") => {
     try {
       const res = await dispatch(
-        downloadRecurringBillImportTemplate(format)
+        downloadRecurringBillImportTemplate(format),
       ).unwrap();
       downloadBlob(res.blob, res.filename);
     } catch (err) {
       showToast(
         typeof err === "string" ? err : "Could not download the template",
-        "error"
+        "error",
       );
     }
   };
 
   // Use backend summary when available, fall back to computed counts
   const total = summary?.total ?? pagination.total ?? bills.length;
-  const active = summary?.active ?? bills.filter((b) => b.status === "Active").length;
-  const stopped = summary?.stopped ?? bills.filter((b) => b.status === "Stopped").length;
-  const drafts = summary?.draft ?? summary?.drafts ?? bills.filter((b) => b.status === "Draft").length;
+  const active =
+    summary?.active ?? bills.filter((b) => b.status === "Active").length;
+  const stopped =
+    summary?.stopped ?? bills.filter((b) => b.status === "Stopped").length;
+  const drafts =
+    summary?.draft ??
+    summary?.drafts ??
+    bills.filter((b) => b.status === "Draft").length;
 
   const hasActiveFilters = statusFilter !== "all";
 
   // Status options from API form-options (fallback to defaults)
-  const statusOptions =
-    formOptions.statuses?.length ? formOptions.statuses : ["Active", "Stopped", "Draft"];
+  const statusOptions = formOptions.statuses?.length
+    ? formOptions.statuses
+    : ["Active", "Stopped", "Draft"];
+
+  // Currency for the currently selected drawer profile
+  const selectedCurrency = selectedBill?.currency || "AED";
 
   return (
     <div className="w-full overflow-x-hidden px-2 md:px-4">
       {/* ---- Stats Cards ---- */}
       <div className="stats-grid grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mb-6">
-        <MiniStat label="Total Profiles" value={total} icon="fas fa-repeat" color="green" />
-        <MiniStat label="Active" value={active} icon="fas fa-play-circle" color="blue" />
-        <MiniStat label="Stopped" value={stopped} icon="fas fa-pause-circle" color="red" />
-        <MiniStat label="Drafts" value={drafts} icon="fas fa-pen-to-square" color="amber" />
+        <MiniStat
+          label="Total Profiles"
+          value={total}
+          icon="fas fa-repeat"
+          color="green"
+        />
+        <MiniStat
+          label="Active"
+          value={active}
+          icon="fas fa-play-circle"
+          color="blue"
+        />
+        <MiniStat
+          label="Stopped"
+          value={stopped}
+          icon="fas fa-pause-circle"
+          color="red"
+        />
+        <MiniStat
+          label="Drafts"
+          value={drafts}
+          icon="fas fa-pen-to-square"
+          color="amber"
+        />
       </div>
 
       {/* ---- Header ---- */}
@@ -385,7 +461,9 @@ const RecurringBillsPage = () => {
           </button>
 
           <button
-            onClick={() => navigate("/admin/accounts/purchases/recurring-bills/new")}
+            onClick={() =>
+              navigate("/admin/accounts/purchases/recurring-bills/new")
+            }
             className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs md:text-sm font-semibold text-white bg-green-500 hover:bg-green-600 rounded-full shadow-md hover:shadow-lg transition-all"
           >
             <Plus size={14} /> New Profile
@@ -396,7 +474,10 @@ const RecurringBillsPage = () => {
       {/* ---- Loading / Error / Empty / Table ---- */}
       {loading && bills.length === 0 ? (
         <Card className="py-16 text-center">
-          <RefreshCw className="animate-spin mx-auto text-green-500 mb-3" size={22} />
+          <RefreshCw
+            className="animate-spin mx-auto text-green-500 mb-3"
+            size={22}
+          />
           <p className="text-sm text-gray-500">Loading recurring bills…</p>
         </Card>
       ) : error ? (
@@ -407,23 +488,30 @@ const RecurringBillsPage = () => {
           </p>
           <p className="text-xs text-gray-500 mb-4">{String(error)}</p>
           <button
-            onClick={() => dispatch(fetchRecurringBills({ page: pagination.currentPage }))}
+            onClick={() =>
+              dispatch(fetchRecurringBills({ page: pagination.currentPage }))
+            }
             className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-green-500 hover:bg-green-600 rounded-full"
           >
             <RefreshCw size={13} /> Retry
           </button>
         </Card>
       ) : total === 0 ? (
-        <EmptyState onCreate={() => navigate("/admin/accounts/purchases/recurring-bills/new")} />
+        <EmptyState
+          onCreate={() =>
+            navigate("/admin/accounts/purchases/recurring-bills/new")
+          }
+        />
       ) : (
         <Card className="overflow-hidden">
-
           {/* 🌟 UNIFIED TOOLBAR ROW 🌟 */}
           <div className="flex flex-wrap items-center gap-3 px-4 sm:px-5 py-3 border-b border-gray-200 dark:border-gray-700">
-
             {/* Search */}
             <div className="relative w-full sm:w-56">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <Search
+                size={14}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+              />
               <input
                 type="text"
                 placeholder="Search profiles…"
@@ -447,15 +535,16 @@ const RecurringBillsPage = () => {
 
             {/* Inline Filters & Sort */}
             <div className="flex flex-wrap items-center gap-2 flex-1">
-
               {/* Sort By */}
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
                 className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-full px-3 py-1 text-xs text-gray-700 dark:text-gray-200 outline-none focus:border-green-400 cursor-pointer font-medium"
               >
-                {SORT_OPTIONS.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                {SORT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
                 ))}
               </select>
 
@@ -470,7 +559,9 @@ const RecurringBillsPage = () => {
                   const val = typeof s === "string" ? s : s.value;
                   const lbl = typeof s === "string" ? s : s.label;
                   return (
-                    <option key={val} value={val}>{lbl}</option>
+                    <option key={val} value={val}>
+                      {lbl}
+                    </option>
                   );
                 })}
               </select>
@@ -505,21 +596,33 @@ const RecurringBillsPage = () => {
                       </th>
                     )}
                     {visibleColumns.vendor && (
-                      <th className="px-3 md:px-4 py-2 md:py-3 text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">Vendor</th>
+                      <th className="px-3 md:px-4 py-2 md:py-3 text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">
+                        Vendor
+                      </th>
                     )}
                     {visibleColumns.status && (
-                      <th className="px-3 md:px-4 py-2 md:py-3 text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">Status</th>
+                      <th className="px-3 md:px-4 py-2 md:py-3 text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">
+                        Status
+                      </th>
                     )}
                     {visibleColumns.nextBillDate && (
-                      <th className="px-3 md:px-4 py-2 md:py-3 text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">Next bill date</th>
+                      <th className="px-3 md:px-4 py-2 md:py-3 text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">
+                        Next bill date
+                      </th>
                     )}
                     {visibleColumns.repeatEvery && (
-                      <th className="px-3 md:px-4 py-2 md:py-3 text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">Recurring period</th>
+                      <th className="px-3 md:px-4 py-2 md:py-3 text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">
+                        Recurring period
+                      </th>
                     )}
                     {visibleColumns.total && (
-                      <th className="px-3 md:px-4 py-2 md:py-3 text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">Amount</th>
+                      <th className="px-3 md:px-4 py-2 md:py-3 text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">
+                        Amount
+                      </th>
                     )}
-                    <th className="px-3 md:px-4 py-2 md:py-3 text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">Action</th>
+                    <th className="px-3 md:px-4 py-2 md:py-3 text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">
+                      Action
+                    </th>
                   </tr>
                 </thead>
 
@@ -574,7 +677,9 @@ const RecurringBillsPage = () => {
                         {visibleColumns.nextBillDate && (
                           <td className="px-3 md:px-4 py-2 md:py-3 text-xs md:text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
                             {bill.nextBillDate || (
-                              <span className="text-gray-300 dark:text-gray-600">—</span>
+                              <span className="text-gray-300 dark:text-gray-600">
+                                —
+                              </span>
                             )}
                           </td>
                         )}
@@ -587,7 +692,7 @@ const RecurringBillsPage = () => {
 
                         {visibleColumns.total && (
                           <td className="px-3 md:px-4 py-2 md:py-3 text-right text-xs md:text-sm font-semibold text-gray-800 dark:text-gray-100 tabular-nums">
-                            ₹{Number(bill.total).toFixed(2)}
+                            {formatMoney(bill.total, bill.currency)}
                           </td>
                         )}
 
@@ -610,7 +715,9 @@ const RecurringBillsPage = () => {
                               label="Edit"
                               tone="warning"
                               onClick={() =>
-                                navigate(`/admin/accounts/purchases/recurring-bills/edit/${bill.id}`)
+                                navigate(
+                                  `/admin/accounts/purchases/recurring-bills/edit/${bill.id}`,
+                                )
                               }
                             />
                             <IconAction
@@ -664,7 +771,9 @@ const RecurringBillsPage = () => {
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   onClick={() =>
-                    navigate(`/admin/accounts/purchases/recurring-bills/edit/${selectedBill.id}`)
+                    navigate(
+                      `/admin/accounts/purchases/recurring-bills/edit/${selectedBill.id}`,
+                    )
                   }
                   className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs md:text-sm font-semibold text-white bg-green-500 hover:bg-green-600 rounded-full shadow-md hover:shadow-lg transition-all"
                 >
@@ -725,14 +834,17 @@ const RecurringBillsPage = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <Metric
                       label="Bill amount"
-                      value={`₹${Number(selectedBill.total).toFixed(2)}`}
+                      value={formatMoney(selectedBill.total, selectedCurrency)}
                     />
                     <Metric
                       label="Next bill date"
                       value={selectedBill.nextBillDate || "—"}
                       accent
                     />
-                    <Metric label="Recurring" value={`${selectedBill.repeatEvery}ly`} />
+                    <Metric
+                      label="Recurring"
+                      value={`${selectedBill.repeatEvery}ly`}
+                    />
                   </div>
 
                   {/* Profile details */}
@@ -750,8 +862,14 @@ const RecurringBillsPage = () => {
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <DetailItem label="Status" value={selectedBill.status} />
-                      <DetailItem label="Payment terms" value={selectedBill.paymentTerms} />
-                      <DetailItem label="Start date" value={selectedBill.startOn} />
+                      <DetailItem
+                        label="Payment terms"
+                        value={selectedBill.paymentTerms}
+                      />
+                      <DetailItem
+                        label="Start date"
+                        value={selectedBill.startOn}
+                      />
                       <DetailItem
                         label="End date"
                         value={
@@ -786,7 +904,10 @@ const RecurringBillsPage = () => {
                                 "—"}
                             </span>
                             <span className="font-semibold tabular-nums text-gray-800 dark:text-gray-100">
-                              ₹{Number(cb.total ?? 0).toFixed(2)}
+                              {formatMoney(
+                                cb.total ?? 0,
+                                cb.currency || selectedCurrency,
+                              )}
                             </span>
                           </li>
                         ))}
@@ -800,7 +921,8 @@ const RecurringBillsPage = () => {
                           No child bills yet.
                           {selectedBill.nextBillDate && (
                             <>
-                              {" "}Next generation on{" "}
+                              {" "}
+                              Next generation on{" "}
                               <span className="font-medium text-gray-700 dark:text-gray-300">
                                 {selectedBill.nextBillDate}
                               </span>
@@ -814,8 +936,8 @@ const RecurringBillsPage = () => {
                 </>
               )}
 
-              {activeTab === "Next bill" && (
-                selectedBill.childBills?.length ? (
+              {activeTab === "Next bill" &&
+                (selectedBill.childBills?.length ? (
                   <Card>
                     <div className="px-4 pt-4">
                       <SectionLabel>Upcoming child bills</SectionLabel>
@@ -836,7 +958,10 @@ const RecurringBillsPage = () => {
                               "—"}
                           </span>
                           <span className="font-semibold tabular-nums text-gray-800 dark:text-gray-100">
-                            ₹{Number(cb.total ?? 0).toFixed(2)}
+                            {formatMoney(
+                              cb.total ?? 0,
+                              cb.currency || selectedCurrency,
+                            )}
                           </span>
                         </li>
                       ))}
@@ -854,11 +979,10 @@ const RecurringBillsPage = () => {
                       Nothing to show under {activeTab} yet.
                     </p>
                   </div>
-                )
-              )}
+                ))}
 
-              {activeTab === "Recent activities" && (
-                selectedBill.recentActivities?.length ? (
+              {activeTab === "Recent activities" &&
+                (selectedBill.recentActivities?.length ? (
                   <Card>
                     <div className="px-4 pt-4">
                       <SectionLabel>Recent activities</SectionLabel>
@@ -893,8 +1017,7 @@ const RecurringBillsPage = () => {
                       Nothing to show under {activeTab} yet.
                     </p>
                   </div>
-                )
-              )}
+                ))}
             </div>
           </aside>
         </>
@@ -909,8 +1032,8 @@ const RecurringBillsPage = () => {
           deleteError
             ? deleteError
             : isDeleting
-            ? "Deleting recurring bill, please wait…"
-            : `Are you sure you want to delete "${deleteTarget?.profileName}"? This action cannot be undone.`
+              ? "Deleting recurring bill, please wait…"
+              : `Are you sure you want to delete "${deleteTarget?.profileName}"? This action cannot be undone.`
         }
         confirmText={isDeleting ? "Deleting…" : "Delete"}
         variant="danger"
@@ -941,21 +1064,23 @@ const RecurringBillsPage = () => {
 /* ---------- sub-components ---------- */
 
 const MiniStat = ({ label, value, icon, color }) => {
-  const bg = {
-    green: "bg-green-100 dark:bg-green-900/30",
-    blue: "bg-blue-100 dark:bg-blue-900/30",
-    amber: "bg-amber-100 dark:bg-amber-900/30",
-    red: "bg-red-100 dark:bg-red-900/30",
-    violet: "bg-violet-100 dark:bg-violet-900/30",
-  }[color] || "bg-gray-100 dark:bg-gray-700";
+  const bg =
+    {
+      green: "bg-green-100 dark:bg-green-900/30",
+      blue: "bg-blue-100 dark:bg-blue-900/30",
+      amber: "bg-amber-100 dark:bg-amber-900/30",
+      red: "bg-red-100 dark:bg-red-900/30",
+      violet: "bg-violet-100 dark:bg-violet-900/30",
+    }[color] || "bg-gray-100 dark:bg-gray-700";
 
-  const fg = {
-    green: "text-green-600 dark:text-green-400",
-    blue: "text-blue-600 dark:text-blue-400",
-    amber: "text-amber-600 dark:text-amber-400",
-    red: "text-red-600 dark:text-red-400",
-    violet: "text-violet-600 dark:text-violet-400",
-  }[color] || "text-gray-600 dark:text-gray-400";
+  const fg =
+    {
+      green: "text-green-600 dark:text-green-400",
+      blue: "text-blue-600 dark:text-blue-400",
+      amber: "text-amber-600 dark:text-amber-400",
+      red: "text-red-600 dark:text-red-400",
+      violet: "text-violet-600 dark:text-violet-400",
+    }[color] || "text-gray-600 dark:text-gray-400";
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-xl p-3 md:p-4 border border-gray-200 dark:border-gray-700 transition-all hover:-translate-y-0.5 hover:shadow-soft">
@@ -1008,7 +1133,10 @@ const EmptyState = ({ onCreate }) => {
             <React.Fragment key={s.label}>
               <LifeStep icon={s.icon} label={s.label} tone={s.tone} />
               {i < steps.length - 1 && (
-                <ArrowRight size={12} className="text-gray-300 dark:text-gray-700" />
+                <ArrowRight
+                  size={12}
+                  className="text-gray-300 dark:text-gray-700"
+                />
               )}
             </React.Fragment>
           ))}
@@ -1025,7 +1153,10 @@ const EmptyState = ({ onCreate }) => {
             key={b}
             className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-300"
           >
-            <CheckCircle2 size={14} className="text-green-500 mt-0.5 shrink-0" />
+            <CheckCircle2
+              size={14}
+              className="text-green-500 mt-0.5 shrink-0"
+            />
             <span>{b}</span>
           </div>
         ))}

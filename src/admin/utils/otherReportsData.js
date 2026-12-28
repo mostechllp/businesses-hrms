@@ -1,4 +1,4 @@
-// Zoho Books-style report definitions & datasets for Sales through Automation (r11 - r82)
+//  Books-style report definitions & datasets for Sales through Automation (r11 - r82)
 
 export const otherReportsData = {
   /* ===================== SALES (r11 - r15) ===================== */

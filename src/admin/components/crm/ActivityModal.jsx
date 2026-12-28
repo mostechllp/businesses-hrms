@@ -6,16 +6,6 @@ import SearchableSelect from "../../../components/common/SearchableSelect";
 import DateInput from "../common/DateInput";
 import { TimeInput } from "../common/TimeInput";
 
-const FALLBACK = {
-  types: ["Call", "Email", "Meeting", "Task", "Site Visit"],
-  related_types: ["Lead", "Customer", "Opportunity", "Internal"],
-  priorities: ["Low", "Medium", "High"],
-  reminders: ["None", "15 min", "1 hour", "1 day"],
-  statuses: ["Planned", "In Progress", "Completed", "Cancelled"],
-};
-
-const EMPTY_LOOKUP = [];
-
 // ---------- helpers ----------
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -51,7 +41,8 @@ const addHour = (time) => {
   return `${pad(nh)}:${pad(m)}`;
 };
 
-const strOptions = (arr) => (arr || []).map((v) => ({ value: v, label: v }));
+const strOptions = (arr) =>
+  (arr || []).map((v) => (typeof v === "string" ? { value: v, label: v } : v));
 
 // ---------- component ----------
 const ActivityModal = ({
@@ -59,10 +50,11 @@ const ActivityModal = ({
   onClose,
   activity,
   prefillDate,
-  options = FALLBACK,
+  prefillRelated,
+  options = {},
   onSubmit,
   submitting = false,
-   employees = [],
+  employees = [],
   leads = [],
   customers = [],
   opportunities = [],
@@ -75,18 +67,18 @@ const ActivityModal = ({
 
   const [form, setForm] = useState({
     title: "",
-    type: "Call",
-    relatedToType: "Lead",
+    type: "",
+    relatedToType: "",
     relatedToId: "",
     assignedTo: "",
     startDate: "",
     startTime: "",
     endDate: "",
     endTime: "",
-    priority: "Medium",
-    reminder: "None",
+    priority: "",
+    reminder: "",
     description: "",
-    status: "Planned",
+    status: "",
   });
 
   // Hydrate
@@ -97,8 +89,8 @@ const ActivityModal = ({
       const end = splitDateTime(activity.endAt);
       setForm({
         title: activity.title || "",
-        type: activity.type || "Call",
-        relatedToType: activity.relatedToType || "Lead",
+        type: activity.type || "",
+        relatedToType: activity.relatedToType || "",
         relatedToId: activity.relatedToId || "",
         assignedTo: activity.assignedToId
           ? String(activity.assignedToId)
@@ -107,31 +99,31 @@ const ActivityModal = ({
         startTime: start.time,
         endDate: end.date,
         endTime: end.time,
-        priority: activity.priority || "Medium",
-        reminder: activity.reminder || "None",
+        priority: activity.priority || "",
+        reminder: activity.reminder || "",
         description: activity.description || "",
-        status: activity.status || "Planned",
+        status: activity.status || "",
       });
     } else {
       const s = defaultStart(prefillDate);
       setForm({
         title: "",
-        type: "Call",
-        relatedToType: "Lead",
-        relatedToId: "",
+        type: "",
+        relatedToType: prefillRelated?.relatedToType || "",
+        relatedToId: prefillRelated?.relatedToId || "",
         assignedTo: "",
         startDate: s.date,
         startTime: s.time,
         endDate: s.date,
         endTime: addHour(s.time),
-        priority: "Medium",
-        reminder: "None",
+        priority: "",
+        reminder: "",
         description: "",
-        status: "Planned",
+        status: "",
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, activity, prefillDate, isEdit]);
+  }, [isOpen, activity, prefillDate, prefillRelated, isEdit]);
 
   // Esc to close
   useEffect(() => {
@@ -146,38 +138,37 @@ const ActivityModal = ({
 
   const update = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
-    // Static enum options
-  const typeOptions = strOptions(FALLBACK.types);
-  const relatedTypeOptions = strOptions(FALLBACK.related_types);
-  const priorityOptions = strOptions(FALLBACK.priorities);
-  const reminderOptions = strOptions(FALLBACK.reminders);
-  const statusOptions = strOptions(FALLBACK.statuses);
+  // ---- Enum options strictly from the API `options` prop ----
+  const typeOptions = strOptions(options.activity_types);
+  const relatedTypeOptions = strOptions(options.related_types);
+  const priorityOptions = strOptions(options.priority_names);
+  const reminderOptions = strOptions(options.reminder_names);
+  const statusOptions = strOptions(options.statuses);
 
-  // Employee options — from /admin/crm/activities/employees
+  // Employee options
   const assigneeOptions = (employees || []).map((e) => {
-  const first = e.first_name || "";
-  const last = e.last_name || "";
-  const full = `${first} ${last}`.trim() || e.name || "";
+    const first = e.first_name || "";
+    const last = e.last_name || "";
+    const full = `${first} ${last}`.trim() || e.name || "";
 
-  // designation and department come back as nested objects
-  const designationName =
-    typeof e.designation === "string"
-      ? e.designation
-      : e.designation?.name || "";
+    const designationName =
+      typeof e.designation === "string"
+        ? e.designation
+        : e.designation?.name || "";
 
-  const departmentName =
-    typeof e.department === "string" ? e.department : e.department?.name || "";
+    const departmentName =
+      typeof e.department === "string"
+        ? e.department
+        : e.department?.name || "";
 
-  // Build a nice label. If we have designation use it; else fall back to
-  // department; else just the name.
-  const meta = designationName || departmentName;
-  const suffix = meta ? ` — ${meta}` : "";
+    const meta = designationName || departmentName;
+    const suffix = meta ? ` — ${meta}` : "";
 
-  return {
-    value: String(e.id),
-    label: full ? `${full}${suffix}` : `#${e.id}`,
-  };
-});
+    return {
+      value: String(e.id),
+      label: full ? `${full}${suffix}` : `#${e.id}`,
+    };
+  });
 
   // Related records — one source per type, "Internal" is a no-op
   const relatedOptions = (() => {
@@ -243,7 +234,7 @@ const ActivityModal = ({
       showToast("End time cannot be before start time", "error");
       return false;
     }
-    if (form.relatedToType !== "Internal" && !form.relatedToId) {
+    if (form.relatedToType && form.relatedToType !== "Internal" && !form.relatedToId) {
       showToast(
         `Please select a ${form.relatedToType.toLowerCase()}`,
         "error",
@@ -291,6 +282,12 @@ const ActivityModal = ({
   };
   const handleMarkCompleted = () => submit("Completed");
   const handleCancelActivity = () => submit("Cancelled");
+
+  const NoOptionsHint = ({ text }) => (
+    <div className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-900/50 border border-dashed border-gray-300 dark:border-gray-600 rounded-lg text-xs text-gray-400 dark:text-gray-500">
+      {text}
+    </div>
+  );
 
   return (
     <div
@@ -341,71 +338,91 @@ const ActivityModal = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Field label="Activity Type">
-              <SearchableSelect
-                value={form.type}
-                onChange={(v) => update("type", v)}
-                options={typeOptions}
-                placeholder="Select type..."
-              />
+              {typeOptions.length === 0 ? (
+                <NoOptionsHint text="No activity types found — create one first." />
+              ) : (
+                <SearchableSelect
+                  value={form.type}
+                  onChange={(v) => update("type", v)}
+                  options={typeOptions}
+                  placeholder="Select type..."
+                />
+              )}
             </Field>
 
             <Field label="Priority">
-              <SearchableSelect
-                value={form.priority}
-                onChange={(v) => update("priority", v)}
-                options={priorityOptions}
-                placeholder="Select priority..."
-              />
+              {priorityOptions.length === 0 ? (
+                <NoOptionsHint text="No priorities found — create one first." />
+              ) : (
+                <SearchableSelect
+                  value={form.priority}
+                  onChange={(v) => update("priority", v)}
+                  options={priorityOptions}
+                  placeholder="Select priority..."
+                />
+              )}
             </Field>
 
             <Field label="Related Record Type">
-              <SearchableSelect
-                value={form.relatedToType}
-                onChange={(v) => {
-                  update("relatedToType", v);
-                  update("relatedToId", "");
-                }}
-                options={relatedTypeOptions}
-                placeholder="Select relation..."
-              />
+              {relatedTypeOptions.length === 0 ? (
+                <NoOptionsHint text="No related types found — create one first." />
+              ) : (
+                <SearchableSelect
+                  value={form.relatedToType}
+                  onChange={(v) => {
+                    update("relatedToType", v);
+                    update("relatedToId", "");
+                  }}
+                  options={relatedTypeOptions}
+                  placeholder="Select relation..."
+                />
+              )}
             </Field>
 
             <Field
-  label={`Related ${form.relatedToType}`}
-  required={form.relatedToType !== "Internal"}
->
-  <SearchableSelect
-    value={form.relatedToId}
-    onChange={(v) => update("relatedToId", v)}
-    options={relatedOptions}
-    placeholder={
-      form.relatedToType === "Internal"
-        ? "—"
-        : `Select ${form.relatedToType.toLowerCase()}...`
-    }
-    disabled={form.relatedToType === "Internal"}
-    loading={relatedLoading}
-  />
-</Field>
+              label={`Related ${form.relatedToType || "Record"}`}
+              required={
+                form.relatedToType && form.relatedToType !== "Internal"
+              }
+            >
+              <SearchableSelect
+                value={form.relatedToId}
+                onChange={(v) => update("relatedToId", v)}
+                options={relatedOptions}
+                placeholder={
+                  form.relatedToType === "Internal"
+                    ? "—"
+                    : form.relatedToType
+                      ? `Select ${form.relatedToType.toLowerCase()}...`
+                      : "Select a related record type first"
+                }
+                disabled={!form.relatedToType || form.relatedToType === "Internal"}
+                loading={relatedLoading}
+              />
+            </Field>
 
             <Field label="Assigned Employee" required>
-  <SearchableSelect
-    value={form.assignedTo}
-    onChange={(v) => update("assignedTo", v)}
-    options={assigneeOptions}
-    placeholder="Select employee..."
-    searchPlaceholder="Search..."
-    loading={employeesLoading}
-  />
-</Field>
+              <SearchableSelect
+                value={form.assignedTo}
+                onChange={(v) => update("assignedTo", v)}
+                options={assigneeOptions}
+                placeholder="Select employee..."
+                searchPlaceholder="Search..."
+                loading={employeesLoading}
+              />
+            </Field>
 
             <Field label="Status">
-              <SearchableSelect
-                value={form.status}
-                onChange={(v) => update("status", v)}
-                options={statusOptions}
-                placeholder="Select status..."
-              />
+              {statusOptions.length === 0 ? (
+                <NoOptionsHint text="No statuses found — create one first." />
+              ) : (
+                <SearchableSelect
+                  value={form.status}
+                  onChange={(v) => update("status", v)}
+                  options={statusOptions}
+                  placeholder="Select status..."
+                />
+              )}
             </Field>
 
             <Field label="Start Date" required>
@@ -452,12 +469,16 @@ const ActivityModal = ({
             </Field>
 
             <Field label="Reminder">
-              <SearchableSelect
-                value={form.reminder}
-                onChange={(v) => update("reminder", v)}
-                options={reminderOptions}
-                placeholder="Select reminder..."
-              />
+              {reminderOptions.length === 0 ? (
+                <NoOptionsHint text="No reminder options found." />
+              ) : (
+                <SearchableSelect
+                  value={form.reminder}
+                  onChange={(v) => update("reminder", v)}
+                  options={reminderOptions}
+                  placeholder="Select reminder..."
+                />
+              )}
             </Field>
           </div>
 

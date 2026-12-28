@@ -11,8 +11,9 @@ const timezoneFields = (location) => {
   const fields = {};
   if (location?.timezone) {
     fields.timezone = location.timezone;
-    if (location.timezone_offset)
+    if (location.timezone_offset) {
       fields.timezone_offset = location.timezone_offset;
+    }
     if (
       location.timezone_offset_minutes !== undefined &&
       location.timezone_offset_minutes !== null
@@ -78,7 +79,7 @@ export const fetchEmployeeBreaks = createAsyncThunk(
   },
 );
 
-// Fetch Punch Status (Late cutoff, HR approval status, punch permissions)
+// Fetch Punch Status
 export const fetchPunchStatus = createAsyncThunk(
   "attendance/fetchPunchStatus",
   async (tzOverride, { rejectWithValue }) => {
@@ -110,7 +111,7 @@ export const fetchPunchStatus = createAsyncThunk(
   },
 );
 
-// attendanceSlice.js - Fix to handle 201 status code and late punch reason
+// Punch In
 export const punchIn = createAsyncThunk(
   "attendance/punchIn",
   async (payloadData, { rejectWithValue }) => {
@@ -140,10 +141,6 @@ export const punchIn = createAsyncThunk(
         }
       }
 
-      if (payloadData?.reason) {
-        requestBody.reason = payloadData.reason;
-      }
-
       console.log("📤 Sending request:", requestBody);
 
       const response = await apiClient.post("/employee/punch-in", requestBody);
@@ -168,19 +165,13 @@ export const punchIn = createAsyncThunk(
           data.punch_in_time || data.punch_in || new Date().toISOString(),
         );
 
-        // Dispatch success
         return {
           punch_in: data.punch_in_time || data.punch_in,
           punch_in_time: data.punch_in_time || data.punch_in,
           raw_punch_in: data.raw_punch_in,
-          show_timer: data.show_timer,
-          approval_status: data.approval_status,
-          is_late: data.is_late,
-          has_leave_today: data.has_leave_today,
-          request_id: data.request_id || data.id,
           log_date: data.log_date,
           log_status: data.log_status,
-          id: data.id || data.request_id,
+          id: data.id,
           punch_in_latitude: data.punch_in_latitude,
           punch_in_longitude: data.punch_in_longitude,
           punch_in_address: data.punch_in_address,
@@ -200,62 +191,6 @@ export const punchIn = createAsyncThunk(
 
       const resData = error.response?.data || {};
 
-      // Handle 403 Forbidden specifically for Late Approval workflow
-      if (error.response?.status === 403) {
-        // Backend nests the flags inside `data`; support both shapes
-        const body = resData.data || {};
-
-        const requiresReason =
-          resData.requires_reason === true ||
-          resData.requires_reason === "true" ||
-          resData.requiresReason === true ||
-          body.requires_reason === true ||
-          body.requires_reason === "true";
-
-        const beforeOpen =
-          !requiresReason &&
-          (resData.is_before_open_time === true ||
-            body.is_before_open_time === true);
-
-        if (beforeOpen) {
-          const openFrom =
-            resData.punch_in_enabled_from ||
-            body.punch_in_enabled_from ||
-            "10:00 AM";
-          return rejectWithValue({
-            is403: true,
-            status: 403,
-            before_open_time: true,
-            punch_in_enabled_from: openFrom,
-            message: resData.message || `Punch-in opens at ${openFrom}`,
-          });
-        }
-
-        const requestStatus =
-          resData.request_status ||
-          body.request_status ||
-          resData.late_request?.status ||
-          body.late_request?.status ||
-          null;
-
-        return rejectWithValue({
-          is403: true,
-          status: 403,
-          requires_reason: requiresReason,
-          request_status: requestStatus,
-          message:
-            resData.message ||
-            (requiresReason
-              ? "Late arrival requires HR approval with reason."
-              : requestStatus === "pending"
-                ? "Late request is pending HR approval."
-                : requestStatus === "rejected"
-                  ? "Late request was rejected by HR."
-                  : "HR approval required to punch in."),
-          data: resData,
-        });
-      }
-
       // Handle different error status codes
       if (error.response?.status === 422) {
         const errors = resData.errors;
@@ -263,9 +198,6 @@ export const punchIn = createAsyncThunk(
           return rejectWithValue(
             `Timezone error: ${errors.timezone.join(", ")}`,
           );
-        }
-        if (errors && errors.reason) {
-          return rejectWithValue(`Reason error: ${errors.reason.join(", ")}`);
         }
         return rejectWithValue(resData.message || "Validation error");
       }
@@ -275,7 +207,7 @@ export const punchIn = createAsyncThunk(
   },
 );
 
-// Similarly update punchOut
+// Punch Out
 export const punchOut = createAsyncThunk(
   "attendance/punchOut",
   async (
@@ -338,69 +270,6 @@ export const punchOut = createAsyncThunk(
       console.error("Punch out error:", error);
       return rejectWithValue(
         error.response?.data?.message || "Punch out failed",
-      );
-    }
-  },
-);
-
-// Update pendingPunchOut similarly
-export const pendingPunchOut = createAsyncThunk(
-  "attendance/pendingPunchOut",
-  async (
-    {
-      tasks_completed,
-      plan_tomorrow,
-      pending_works,
-      punch_out_time,
-      date,
-      location,
-      is_overtime,
-      overtime_hours,
-    },
-    { rejectWithValue },
-  ) => {
-    try {
-      const punchOutDateTime = `${date} ${punch_out_time}:00`;
-
-      const requestBody = {
-        tasks_completed,
-        plan_tomorrow,
-        pending_works,
-        punch_out_time: punchOutDateTime,
-        log_date: date,
-        is_overtime,
-        overtime_hours,
-      };
-
-      if (location) {
-        requestBody.latitude = location.latitude;
-        requestBody.longitude = location.longitude;
-        requestBody.address = location.address;
-
-        Object.assign(requestBody, timezoneFields(location));
-      }
-
-      const response = await apiClient.post("/employee/punch-out", requestBody);
-
-      // Handle both 200 and 201 status codes
-      if (response.status === 200 || response.status === 201) {
-        const data = response.data.data || response.data;
-        return {
-          punch_out: data.punch_out,
-          log_date: data.log_date,
-          log_status: data.log_status,
-          id: data.id,
-          task_report: data.task_report,
-        };
-      } else {
-        return rejectWithValue(
-          response.data?.message || "Failed to complete pending punch out",
-        );
-      }
-    } catch (error) {
-      console.error("Pending punch out error:", error);
-      return rejectWithValue(
-        error.response?.data?.message || "Failed to complete pending punch out",
       );
     }
   },
@@ -508,7 +377,7 @@ const attendanceSlice = createSlice({
           }
         }
       })
-      .addCase(fetchPunchStatus.rejected, (state, action) => {
+      .addCase(fetchPunchStatus.rejected, (state) => {
         state.punchStatusLoading = false;
       })
 
@@ -551,7 +420,6 @@ const attendanceSlice = createSlice({
         state.punchInTime =
           action.payload.punch_in_time || action.payload.punch_in;
         state.error = null;
-        const isLeaveExempt = action.payload.has_leave_today === true;
         state.punchStatus = {
           ...(state.punchStatus || {}),
           is_punched_in: true,
@@ -560,30 +428,6 @@ const attendanceSlice = createSlice({
           punch_in_time:
             action.payload.punch_in_time || action.payload.punch_in,
           raw_punch_in: action.payload.raw_punch_in,
-          show_timer: isLeaveExempt
-            ? true
-            : action.payload.show_timer !== undefined
-              ? action.payload.show_timer
-              : false,
-          approval_status: isLeaveExempt
-            ? "approved"
-            : action.payload.approval_status || "pending",
-          is_late: isLeaveExempt
-            ? false
-            : (action.payload.is_late ?? state.punchStatus?.is_late),
-          has_leave_today:
-            action.payload.has_leave_today ??
-            state.punchStatus?.has_leave_today,
-          late_request:
-            !isLeaveExempt && action.payload.approval_status
-              ? {
-                  id: action.payload.request_id,
-                  status: action.payload.approval_status,
-                  reason: state.punchStatus?.late_request?.reason,
-                  request_time:
-                    action.payload.punch_in_time || action.payload.punch_in,
-                }
-              : state.punchStatus?.late_request,
         };
       })
       .addCase(punchIn.rejected, (state, action) => {
@@ -604,22 +448,6 @@ const attendanceSlice = createSlice({
         state.error = null;
       })
       .addCase(punchOut.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload;
-      })
-
-      // ✅ Pending Punch Out (previous day)
-      .addCase(pendingPunchOut.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(pendingPunchOut.fulfilled, (state, action) => {
-        state.loading = false;
-        state.isPunchedIn = false;
-        state.punchOutTime = action.payload.punch_out;
-        state.error = null;
-      })
-      .addCase(pendingPunchOut.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
       })

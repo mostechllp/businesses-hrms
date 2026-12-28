@@ -157,14 +157,10 @@ const CrmSettings = lazy(() => import("./admin/pages/CRM/CrmSettings"));
 const CrmProposals = lazy(() => import("./admin/pages/CRM/Proposals"));
 const Meetings = lazy(() => import("./admin/pages/Meetings"));
 
-
 const SubscriptionsAdminPage = lazy(
   () => import("./admin/pages/SubscriptionsAdminPage"),
 );
-const SubscribersPage  = lazy(
-  () => import("./admin/pages/SubscribersPage"),
-);
-
+const SubscribersPage = lazy(() => import("./admin/pages/SubscribersPage"));
 
 // 👇 NEW: Accounts module
 const AccountsDashboard = lazy(
@@ -343,7 +339,12 @@ const TrialBalance = lazy(() => import("./admin/pages/accounts/TrialBalance"));
 const AccountsReports = lazy(
   () => import("./admin/pages/accounts/ReportsCenterPage"),
 );
-const AccountsSettings  = lazy(() => import("./admin/pages/accounts/AccountSettings"));
+const AccountsSettings = lazy(
+  () => import("./admin/pages/accounts/AccountSettings"),
+);
+const SettingsRoutes = lazy(
+  () => import("./admin/components/accounts/settings/SettingsRoutes"),
+);
 
 // Lazy load pages - Employee
 const EmployeeDashboard = lazy(() => import("./employee/pages/Dashboard"));
@@ -363,7 +364,7 @@ const MyPayroll = lazy(() => import("./employee/pages/MyPayroll"));
 const Warnings = lazy(() => import("./admin/pages/Warnings"));
 const EmployeeWarnings = lazy(() => import("./employee/pages/Warnings"));
 const MyMeetings = lazy(() => import("./employee/pages/MyMeetings"));
-const MySubscriptionPage   = lazy(
+const MySubscriptionPage = lazy(
   () => import("./employee/pages/MySubscriptionPage"),
 );
 
@@ -375,7 +376,11 @@ const LazyWrapper = ({ children }) => {
 function App() {
   const { theme } = useTheme();
   const dispatch = useDispatch();
-  const { loading: authLoading, user, isAuthenticated } = useSelector((state) => state.auth);
+  const {
+    loading: authLoading,
+    user,
+    isAuthenticated,
+  } = useSelector((state) => state.auth);
   const [initialLoad, setInitialLoad] = useState(true);
 
   useEffect(() => {
@@ -626,7 +631,10 @@ function App() {
             path="subscriptions/plans"
             element={<SubscriptionsAdminPage />}
           />
-          <Route path="subscriptions/subscribers" element={<SubscribersPage />} />
+          <Route
+            path="subscriptions/subscribers"
+            element={<SubscribersPage />}
+          />
 
           {/* ───────────── ACCOUNTS ───────────── */}
           <Route
@@ -901,7 +909,8 @@ function App() {
           <Route path="accounts/general-ledger" element={<GeneralLedger />} />
           <Route path="accounts/trial-balance" element={<TrialBalance />} />
           <Route path="accounts/reports" element={<AccountsReports />} />
-          <Route path="accounts/settings" element={<AccountsSettings />} />
+          <Route path="accounts/settings/*" element={<SettingsRoutes />} />
+          <Route path="accounts/all-settings/*" element={<SettingsRoutes />} />
         </Route>
 
         {/* Employee Routes - Layout wrapper */}
@@ -1126,8 +1135,14 @@ function App() {
             path="subscriptions/plans"
             element={<SubscriptionsAdminPage />}
           />
-          <Route path="subscriptions/subscribers" element={<SubscribersPage />} />
-          <Route path="subscriptions/my-subscription" element={<MySubscriptionPage />} />
+          <Route
+            path="subscriptions/subscribers"
+            element={<SubscribersPage />}
+          />
+          <Route
+            path="subscriptions/my-subscription"
+            element={<MySubscriptionPage />}
+          />
 
           {/* ───────────── ACCOUNTS ───────────── */}
           <Route
@@ -1402,6 +1417,8 @@ function App() {
           <Route path="accounts/trial-balance" element={<TrialBalance />} />
           <Route path="accounts/reports" element={<AccountsReports />} />
           <Route path="accounts/settings" element={<AccountsSettings />} />
+          <Route path="accounts/settings/*" element={<SettingsRoutes />} />
+          <Route path="accounts/all-settings/*" element={<SettingsRoutes />} />
         </Route>
 
         <Route

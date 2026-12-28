@@ -4,21 +4,11 @@ import apiClient from "../../../utils/apiClient";
 
 // ── Fallback options (used until form-options loads) ──
 export const FALLBACK_PRODUCT_OPTIONS = {
-  types: ["Product", "Service"],
-  categories: ["Other"],
-  units: [
-    "Unit",
-    "License",
-    "Project",
-    "User/Month",
-    "Month",
-    "Year",
-    "Hour",
-    "Day",
-    "Other",
-  ],
-  currencies: ["INR", "USD", "AED", "GBP"],
-  statuses: ["Active", "Inactive"],
+  types: [],
+  categories: [],
+  units: [],
+  currencies: [],
+  statuses: [],
 };
 
 // ----------------------------------------------------

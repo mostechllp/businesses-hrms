@@ -49,7 +49,7 @@ import {
   fetchOpportunityLookup,
 } from "../../store/slices/activitySlice";
 
-// ---------- primitives (mirror Leads / Opportunities) ----------
+// ---------- primitives ----------
 const Card = ({ children, className = "" }) => (
   <div
     className={`bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-soft ${className}`}
@@ -142,8 +142,9 @@ const statusBadge = (status) => {
       "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
     Overdue: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
     Cancelled: "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400",
+    Pending: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
   };
-  return map[status] || map.Planned;
+  return map[status] || "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400";
 };
 
 const typeIcon = (type) => {
@@ -176,6 +177,7 @@ const relatedIcon = (relatedToType) => {
     Customer: Building2,
     Opportunity: Briefcase,
     Internal: FileText,
+    Quotation: FileText,
   };
   return map[relatedToType] || FileText;
 };
@@ -465,33 +467,12 @@ const Activities = () => {
 
   const updateFilter = (key, value) => dispatch(setFilters({ [key]: value }));
 
-  const typeOptions = useMemo(
-    () =>
-      options.activity_types || [
-        "Call",
-        "Email",
-        "Meeting",
-        "Task",
-        "Site Visit",
-      ],
-    [options.activity_types],
-  );
+  // ---- Option arrays — strictly from API, no hardcoded fallbacks ----
+  const typeOptions = useMemo(() => options.activity_types || [], [options]);
 
-  const statusOptions = useMemo(
-    () =>
-      options.statuses || ["Pending", "In Progress", "Completed", "Cancelled"],
-    [options.statuses],
-  );
+  const statusOptions = useMemo(() => options.statuses || [], [options]);
 
-  const priorityOptions = useMemo(() => {
-    if (options.priority_names?.length > 0) {
-      return options.priority_names;
-    }
-    if (options.priorities?.length > 0) {
-      return options.priorities.map((p) => p.name);
-    }
-    return ["Low", "Medium", "High"];
-  }, [options.priority_names, options.priorities]);
+  const priorityOptions = useMemo(() => options.priority_names || [], [options]);
 
   const assignedOptions = useMemo(
     () =>
@@ -729,24 +710,28 @@ const Activities = () => {
                 value={filters.type}
                 onChange={(v) => updateFilter("type", v)}
                 options={typeOptions}
+                emptyText="No activity types found — create one first."
               />
               <FilterSelect
                 label="Assigned To"
                 value={filters.assigned_to}
                 onChange={(v) => updateFilter("assigned_to", v)}
                 options={assignedOptions}
+                emptyText="No employees found."
               />
               <FilterSelect
                 label="Priority"
                 value={filters.priority}
                 onChange={(v) => updateFilter("priority", v)}
                 options={priorityOptions}
+                emptyText="No priorities found — create one first."
               />
               <FilterSelect
                 label="Status"
                 value={filters.status}
                 onChange={(v) => updateFilter("status", v)}
                 options={statusOptions}
+                emptyText="No statuses found — create one first."
               />
             </div>
           </div>
@@ -1154,13 +1139,14 @@ const Activities = () => {
         loading={submitting}
       />
 
-      {/* Add / Edit modal */}
+      {/* Add / Edit modal — pass options from API */}
       <ActivityModal
         isOpen={modalOpen}
         onClose={closeModal}
         activity={editingActivity}
         prefillDate={prefillDate}
         prefillRelated={prefillRelated}
+        options={options}
         onSubmit={handleModalSubmit}
         submitting={submitting}
         employees={employeesLookup}
@@ -1197,7 +1183,7 @@ const Activities = () => {
   );
 };
 
-// ---- building blocks (mirror Leads / Opportunities) ----
+// ---- building blocks ----
 const MiniStat = ({ label, value, icon: Icon, color }) => {
   const bg =
     {
@@ -1242,30 +1228,39 @@ const MiniStat = ({ label, value, icon: Icon, color }) => {
   );
 };
 
-const FilterSelect = ({ label, value, onChange, options = [] }) => (
-  <div>
-    <label className="block text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">
-      {label}
-    </label>
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="w-full px-3 py-1.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full text-xs text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-400 cursor-pointer"
-    >
-      <option value="">All</option>
-      {options.map((o) =>
-        typeof o === "string" ? (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ) : (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ),
+const FilterSelect = ({ label, value, onChange, options = [], emptyText }) => {
+  const hasOptions = options && options.length > 0;
+  return (
+    <div>
+      <label className="block text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">
+        {label}
+      </label>
+      {!hasOptions ? (
+        <div className="w-full px-3 py-1.5 bg-gray-50 dark:bg-gray-800/50 border border-dashed border-gray-300 dark:border-gray-600 rounded-full text-xs text-gray-400 dark:text-gray-500">
+          {emptyText || "No options available"}
+        </div>
+      ) : (
+        <select
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="w-full px-3 py-1.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full text-xs text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-400 cursor-pointer"
+        >
+          <option value="">All</option>
+          {options.map((o) =>
+            typeof o === "string" ? (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ) : (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ),
+          )}
+        </select>
       )}
-    </select>
-  </div>
-);
+    </div>
+  );
+};
 
 export default Activities;

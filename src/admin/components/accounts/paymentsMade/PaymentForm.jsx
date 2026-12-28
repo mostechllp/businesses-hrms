@@ -107,20 +107,11 @@ const CurrencyInput = ({
   </div>
 );
 
-const FALLBACK_PAYMENT_MODES = [
-  { value: "Cash", label: "Cash" },
-  { value: "Bank Transfer", label: "Bank Transfer" },
-  { value: "Check", label: "Check" },
-];
+const FALLBACK_PAYMENT_MODES = [];
 
-const FALLBACK_PAID_THROUGH = [
-  { value: "Petty Cash", label: "Petty Cash" },
-  { value: "Undeposited Funds", label: "Undeposited Funds" },
-];
+const FALLBACK_PAID_THROUGH = [];
 
-const FALLBACK_DEPOSIT_TO = [
-  { value: "Prepaid Expenses", label: "Prepaid Expenses" },
-];
+const FALLBACK_DEPOSIT_TO = [];
 
 /* ---------- page ---------- */
 
