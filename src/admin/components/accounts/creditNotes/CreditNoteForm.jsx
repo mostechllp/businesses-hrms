@@ -27,21 +27,34 @@ import TransactionNumberSettingsModal from "../common/TransactionNumberSettingsM
 import { showToast } from "../../../components/common/Toast";
 import { useDefaultCurrency } from "../../../hooks/useDefaultCurrency";
 
+/* ---------- tax options (mirrors InvoiceForm / BillForm) ---------- */
+const TAX_TYPE_OPTIONS = [
+  { value: "Exempt", label: "Exempt", rate: 0 },
+  { value: "Out of Scope", label: "Out of Scope", rate: 0 },
+  { value: "Output Tax", label: "Output Tax", rate: 5 },
+  { value: "Zero Rated Tax", label: "Zero Rated Tax", rate: 0 },
+];
+
+const getTaxRateFromType = (type) => {
+  const found = TAX_TYPE_OPTIONS.find((o) => o.value === type);
+  return found ? found.rate : 0;
+};
+
 /* ---------- helpers ---------- */
 
 const getTaxLabel = (currency) => {
   switch (currency) {
     case "INR":
-      return "GST %";
+      return "GST";
     case "AED":
     case "SAR":
-      return "VAT %";
+      return "VAT";
     case "USD":
     case "EUR":
     case "GBP":
-      return "Tax %";
+      return "Tax";
     default:
-      return "Tax %";
+      return "Tax";
   }
 };
 
@@ -55,6 +68,7 @@ const emptyItem = (currency = "", account = "") => ({
   rate: 0,
   currency,
   tax: 0,
+  taxType: "Exempt",
 });
 
 /* ---------- primitives ---------- */
@@ -118,12 +132,12 @@ const CreditNoteForm = () => {
   const error = useSelector((s) => s.creditNotes.error);
 
   const { currencies: currencyOptions, defaultCurrency } = useDefaultCurrency(
-  formOptions.currencies,
-  [
-    selectedNote?.currency,
-    ...(selectedNote?.items || []).map((i) => i.currency),
-  ],
-);
+    formOptions.currencies,
+    [
+      selectedNote?.currency,
+      ...(selectedNote?.items || []).map((i) => i.currency),
+    ],
+  );
 
   const [isNumberSettingsOpen, setIsNumberSettingsOpen] = useState(false);
 
@@ -183,17 +197,24 @@ const CreditNoteForm = () => {
         adjustment: Number(selectedNote.adjustment) || 0,
         items:
           selectedNote.items && selectedNote.items.length
-            ? selectedNote.items.map((it) => ({
-                id: it.id || emptyItem().id,
-                itemId: it.itemId ?? it.item_id ?? null,
-                name: it.name || "",
-                description: it.description || "",
-                account: it.account || "",
-                qty: Number(it.qty) || 1,
-                rate: Number(it.rate) || 0,
-                currency: it.currency || defaultCurrency,
-                tax: Number(it.tax) || 0,
-              }))
+            ? selectedNote.items.map((it) => {
+                const taxType =
+                  it.taxType ??
+                  it.tax_type ??
+                  (Number(it.tax ?? it.tax_rate) > 0 ? "Output Tax" : "Exempt");
+                return {
+                  id: it.id || emptyItem().id,
+                  itemId: it.itemId ?? it.item_id ?? null,
+                  name: it.name || "",
+                  description: it.description || "",
+                  account: it.account || "",
+                  qty: Number(it.qty) || 1,
+                  rate: Number(it.rate) || 0,
+                  currency: it.currency || defaultCurrency,
+                  tax: Number(it.tax ?? it.tax_rate) || 0,
+                  taxType,
+                };
+              })
             : [emptyItem()],
       });
     }
@@ -363,6 +384,7 @@ const CreditNoteForm = () => {
         currency: newOpt.currency || prev.currency,
         account: current.account || newOpt.account,
         tax: newOpt.tax,
+        taxType: newOpt.tax > 0 ? "Output Tax" : "Exempt",
       };
       return { ...prev, items };
     });
@@ -390,7 +412,6 @@ const CreditNoteForm = () => {
     );
     return exists ? base : [...base, createdCustomer];
   }, [formOptions.customers, createdCustomer]);
-
 
   const accountOptions = useMemo(
     () =>
@@ -496,6 +517,10 @@ const CreditNoteForm = () => {
   const handleItemChange = (index, field, value) => {
     const next = [...formData.items];
     next[index] = { ...next[index], [field]: value };
+    // Auto-set default rate when tax type changes
+    if (field === "taxType") {
+      next[index].tax = getTaxRateFromType(value);
+    }
     setFormData((prev) => ({ ...prev, items: next }));
   };
 
@@ -513,6 +538,8 @@ const CreditNoteForm = () => {
             currency: match.currency || items[index].currency || prev.currency,
             account: match.account || items[index].account,
             tax: Number(match.tax) || 0,
+            taxType:
+              Number(match.tax) > 0 ? "Output Tax" : "Exempt",
           }
         : { ...items[index], itemId: null, name: "" };
       return { ...prev, items };
@@ -749,7 +776,7 @@ const CreditNoteForm = () => {
             className="!py-0"
           >
             <div className="overflow-x-auto -mx-5 sm:-mx-6 px-5 sm:px-6">
-              <table className="w-full min-w-[950px] border-collapse text-xs md:text-[12.5px]">
+              <table className="w-full min-w-[1000px] border-collapse text-xs md:text-[12.5px]">
                 <thead>
                   <tr className="bg-gray-50 dark:bg-gray-700/50 border-y border-gray-200 dark:border-gray-700">
                     <th className="text-center text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 w-10">
@@ -770,8 +797,8 @@ const CreditNoteForm = () => {
                     <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-28">
                       Currency
                     </th>
-                    <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-24">
-                      {taxLabel}
+                    <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-40">
+                      Taxes
                     </th>
                     <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-32">
                       Amount
@@ -869,20 +896,37 @@ const CreditNoteForm = () => {
                         />
                       </td>
 
+                      {/* Taxes dropdown + custom % — mirrors InvoiceForm / BillForm */}
                       <td className="py-3 px-3">
-                        <input
-                          type="number"
-                          min="0"
-                          className="w-full px-2 py-1.5 text-xs md:text-[12.5px] text-right bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-400 transition tabular-nums"
-                          value={item.tax}
-                          onChange={(e) =>
-                            handleItemChange(
-                              index,
-                              "tax",
-                              Number(e.target.value),
-                            )
-                          }
-                        />
+                        <div className="flex items-center gap-1.5">
+                          <div className="flex-1 min-w-0">
+                            <SearchableSelect
+                              value={item.taxType || "Exempt"}
+                              onChange={(val) =>
+                                handleItemChange(index, "taxType", val)
+                              }
+                              options={TAX_TYPE_OPTIONS}
+                              placeholder="Select taxes"
+                              clearable={false}
+                            />
+                          </div>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            title="Custom tax %"
+                            placeholder="%"
+                            className="w-14 px-1.5 py-1.5 text-[11.5px] text-right bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-400 tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            value={item.tax || ""}
+                            onChange={(e) =>
+                              handleItemChange(
+                                index,
+                                "tax",
+                                Number(e.target.value) || 0,
+                              )
+                            }
+                          />
+                        </div>
                       </td>
 
                       <td className="text-right py-3 px-3 font-medium text-gray-800 dark:text-gray-100 tabular-nums">
@@ -1056,7 +1100,6 @@ const CreditNoteForm = () => {
           const res = await dispatch(updateNumberPreferences(data));
           if (updateNumberPreferences.fulfilled.match(res)) {
             showToast("Number preferences saved", "success");
-            // Refetch so we get the authoritative next_number/prefix
             try {
               const fresh = await dispatch(fetchNumberPreferences()).unwrap();
               const auto = fresh?.autoGenerate !== false;
@@ -1067,7 +1110,6 @@ const CreditNoteForm = () => {
                 auto ? `${prefix}${nextNumber}`.trim() : "",
               );
             } catch {
-              // fallback to the PUT echo if the refetch fails
               if (res.payload?.nextNumber)
                 setField("creditNoteNumber", res.payload.nextNumber);
             }

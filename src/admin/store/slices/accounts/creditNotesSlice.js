@@ -19,8 +19,9 @@ const buildItemPayload = (item) => ({
   account: item.account ?? null,
   qty: toNumber(item.qty),
   rate: toNumber(item.rate),
-  currency: item.currency || "INR",
+  currency: item.currency || null,
   tax: toNumber(item.tax),
+  tax_type: item.taxType || "Exempt",
   amount: toNumber(item.qty) * toNumber(item.rate),
 });
 
@@ -42,6 +43,7 @@ const buildCreditNotePayload = (d) => ({
   total: toNumber(d.total),
   notes: d.notes ?? null,
   terms: d.terms ?? null,
+  
 });
 
 /* ---- snake_case → camelCase (UI shape) ---- */
@@ -56,6 +58,7 @@ const fromBackendItem = (item, idx) => ({
   rate: toNumber(item.rate),
   currency: item.currency ?? "INR",
   tax: toNumber(item.tax ?? item.tax_rate ?? item.gst_percent),  // ✅ gst_percent
+  taxType: item.tax_type ?? item.taxType ?? (Number(item.tax) > 0 ? "Output Tax" : "Exempt"),
 });
 
 const fromBackendCreditNote = (n) => {
@@ -117,6 +120,8 @@ const fromBackendCreditNote = (n) => {
     // ✅ notes / terms — API returns customer_notes / terms_and_conditions
     notes: n.customer_notes ?? n.notes ?? "",
     terms: n.terms_and_conditions ?? n.terms ?? "",
+
+    
 
     creditsRemaining: toNumber(
       n.credits_remaining ?? n.creditsRemaining ?? n.total

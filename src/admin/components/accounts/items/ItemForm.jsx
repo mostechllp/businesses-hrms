@@ -24,6 +24,34 @@ import { fetchVendorsForPicker } from "../../../store/slices/accounts/vendorsSli
 import VendorFormModal from "../vendors/VendorFormModal";
 import { useDefaultCurrency } from "../../../hooks/useDefaultCurrency";
 
+/* ---------- default VAT options (fallback when API doesn't provide) ---------- */
+const DEFAULT_VAT_OPTIONS = [
+  { value: 5, label: "5% Standard Rated" },
+  { value: 0, label: "0% Zero Rated" },
+  { value: -1, label: "Exempt" },
+  { value: -2, label: "Out of Scope" },
+  { value: -3, label: "Reverse Charge" },
+];
+
+const TAX_TYPE_OPTIONS = [
+  { value: "Exclusive", label: "Exclusive" },
+  { value: "Inclusive", label: "Inclusive" },
+];
+
+/* ---------- tax calculation helpers ---------- */
+const computeTaxBreakdown = (price, rate, taxType) => {
+  const p = Number(price) || 0;
+  const r = Number(rate) > 0 ? Number(rate) : 0;
+  if (taxType === "Inclusive") {
+    const net = r > 0 ? p / (1 + r / 100) : p;
+    const tax = p - net;
+    return { net, tax, gross: p };
+  }
+  // Exclusive (default)
+  const tax = (p * r) / 100;
+  return { net: p, tax, gross: p + tax };
+};
+
 /* ---------- primitives ---------- */
 
 const Field = ({ label, required, hint, children, className = "" }) => (
@@ -95,6 +123,27 @@ const CurrencyInput = ({
   </div>
 );
 
+/* ---------- tax preview box ---------- */
+const TaxPreview = ({ price, rate, taxType, currency }) => {
+  const { net, tax, gross } = computeTaxBreakdown(price, rate, taxType);
+  if (!Number(price)) return null;
+  return (
+    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-gray-500 dark:text-gray-400 tabular-nums">
+      <span>
+        Net: <span className="font-medium text-gray-700 dark:text-gray-300">{currency} {net.toFixed(2)}</span>
+      </span>
+      <span className="text-gray-300 dark:text-gray-600">·</span>
+      <span>
+        VAT: <span className="font-medium text-gray-700 dark:text-gray-300">{currency} {tax.toFixed(2)}</span>
+      </span>
+      <span className="text-gray-300 dark:text-gray-600">·</span>
+      <span>
+        Gross: <span className="font-medium text-gray-700 dark:text-gray-300">{currency} {gross.toFixed(2)}</span>
+      </span>
+    </div>
+  );
+};
+
 /* ---------- page ---------- */
 
 const ItemForm = () => {
@@ -122,8 +171,23 @@ const ItemForm = () => {
   const vendorsLoading = vendorsSlice.optionsLoading;
 
   const [vendorModalOpen, setVendorModalOpen] = useState(false);
-
   const [hydrated, setHydrated] = useState(false);
+
+  /* ---------- VAT options (prefer API, fallback to defaults) ---------- */
+  const vatOptions = useMemo(() => {
+    const apiRates = formOptions?.tax_rates || formOptions?.taxes || [];
+    if (apiRates.length > 0) {
+      return apiRates.map((t) =>
+        typeof t === "string"
+          ? { value: t, label: t }
+          : {
+              value: t.rate ?? t.value ?? t.percentage ?? 0,
+              label: t.label ?? t.name ?? `${t.rate ?? t.value ?? 0}%`,
+            },
+      );
+    }
+    return DEFAULT_VAT_OPTIONS;
+  }, [formOptions]);
 
   /* ---------- helpers: convert API payload <-> form state ---------- */
 
@@ -132,9 +196,17 @@ const ItemForm = () => {
     type: item?.type ?? "Goods",
     usage_unit: item?.usage_unit ?? item?.usageUnit ?? "",
     selling_price: item?.selling_price ?? item?.rate ?? "",
+    selling_tax_rate:
+      item?.selling_tax_rate ?? item?.sales_tax_rate ?? item?.tax_rate ?? 5,
+    selling_tax_type:
+      item?.selling_tax_type ?? item?.sales_tax_type ?? item?.tax_type ?? "Exclusive",
     sales_account: item?.sales_account ?? item?.salesAccount ?? "",
     sales_description: item?.sales_description ?? item?.description ?? "",
     cost_price: item?.cost_price ?? item?.purchaseRate ?? "",
+    cost_tax_rate:
+      item?.cost_tax_rate ?? item?.purchase_tax_rate ?? item?.tax_rate ?? 5,
+    cost_tax_type:
+      item?.cost_tax_type ?? item?.purchase_tax_type ?? item?.tax_type ?? "Exclusive",
     purchase_account: item?.purchase_account ?? item?.purchaseAccount ?? "",
     preferred_vendor_id:
       item?.preferred_vendor_id ?? item?.preferredVendorId ?? "",
@@ -145,31 +217,52 @@ const ItemForm = () => {
     cost_currency: item?.cost_currency ?? item?.costCurrency ?? "",
   });
 
-  const toApiPayload = (form) => ({
-    name: form.name.trim(),
-    type: form.type,
-    usage_unit: form.usage_unit || null,
-    selling_price: Number(form.selling_price) || 0,
-    selling_currency: form.selling_currency || defaultCurrency,
-    sales_account: form.sales_account || null,
-    sales_description: form.sales_description || null,
-    cost_price: Number(form.cost_price) || 0,
-    cost_currency: form.cost_currency || defaultCurrency,
-    purchase_account: form.purchase_account || null,
-    preferred_vendor_id:
-      form.preferred_vendor_id !== "" && form.preferred_vendor_id != null
-        ? Number(form.preferred_vendor_id) || null
-        : null,
-    purchase_description: form.purchase_description || null,
-    status: form.status || "active",
-  });
+  const toApiPayload = (form, fallbackCurrency = "AED") => {
+    const isService = form.type === "Service";
+    const sellTax = computeTaxBreakdown(
+      form.selling_price,
+      form.selling_tax_rate,
+      form.selling_tax_type,
+    );
+    const costTax = computeTaxBreakdown(
+      form.cost_price,
+      form.cost_tax_rate,
+      form.cost_tax_type,
+    );
+
+    return {
+      name: form.name.trim(),
+      type: form.type,
+      // Hide & bypass usage_unit for Service items
+      usage_unit: isService ? null : form.usage_unit || null,
+      selling_price: Number(form.selling_price) || 0,
+      selling_currency: form.selling_currency || fallbackCurrency,
+      selling_tax_rate: Number(form.selling_tax_rate) || 0,
+      selling_tax_type: form.selling_tax_type || "Exclusive",
+      selling_tax_amount: Number(sellTax.tax.toFixed(2)),
+      selling_net_amount: Number(sellTax.net.toFixed(2)),
+      sales_account: form.sales_account || null,
+      sales_description: form.sales_description || null,
+      cost_price: Number(form.cost_price) || 0,
+      cost_currency: form.cost_currency || fallbackCurrency,
+      cost_tax_rate: Number(form.cost_tax_rate) || 0,
+      cost_tax_type: form.cost_tax_type || "Exclusive",
+      cost_tax_amount: Number(costTax.tax.toFixed(2)),
+      cost_net_amount: Number(costTax.net.toFixed(2)),
+      purchase_account: form.purchase_account || null,
+      preferred_vendor_id:
+        form.preferred_vendor_id !== "" && form.preferred_vendor_id != null
+          ? Number(form.preferred_vendor_id) || null
+          : null,
+      purchase_description: form.purchase_description || null,
+      status: form.status || "active",
+    };
+  };
 
   const [formData, setFormData] = useState(() => toFormState(null));
 
   /* ---- Handle returning from vendor creation ---- */
-  /* ---- Handle returning from vendor creation ---- */
   useEffect(() => {
-    // Use window.location.search to guarantee it works in production deployments
     const searchString = window.location.search || location.search;
     const searchParams = new URLSearchParams(searchString);
     const newVendorId = searchParams.get("newVendorId");
@@ -179,7 +272,6 @@ const ItemForm = () => {
         ...prev,
         preferred_vendor_id: Number(newVendorId),
       }));
-      // Optional: Clean the URL so refreshing doesn't re-trigger this
       window.history.replaceState({}, document.title, window.location.pathname);
     }
   }, [location.search]);
@@ -198,7 +290,6 @@ const ItemForm = () => {
 
   /* ---- load current item when editing ---- */
   useEffect(() => {
-    // FIX: Convert both to String for safe comparison, or just fetch if id exists
     if (isEdit && String(selectedItem?.id) !== String(id)) {
       dispatch(fetchItemById(id));
     }
@@ -206,7 +297,6 @@ const ItemForm = () => {
 
   /* ---- hydrate form once data is available ---- */
   useEffect(() => {
-    // FIX: Convert both to String for safe comparison
     if (
       isEdit &&
       selectedItem &&
@@ -234,17 +324,15 @@ const ItemForm = () => {
   }, [dispatch]);
 
   const handleVendorCreated = (vendor) => {
-    dispatch(fetchVendorsForPicker()); // refresh the dropdown
+    dispatch(fetchVendorsForPicker());
     setField("preferred_vendor_id", Number(vendor.id));
     setVendorModalOpen(false);
   };
 
   const handleCreateVendor = () => {
-    // Navigate to vendor form, passing the return URL
     const returnUrl = encodeURIComponent(
       isEdit ? `/admin/accounts/items/edit/${id}` : `/admin/accounts/items/new`,
     );
-    // Also pass the "flow" state so the vendor form knows to redirect back here with the ID
     navigate(
       `/admin/accounts/purchases/vendors/new?returnTo=${returnUrl}&returnField=preferred_vendor_id`,
     );
@@ -289,12 +377,29 @@ const ItemForm = () => {
   const setField = (key, value) =>
     setFormData((prev) => ({ ...prev, [key]: value }));
 
+  const handleTypeChange = (newType) => {
+    setFormData((prev) => ({
+      ...prev,
+      type: newType,
+      // Clear usage_unit when switching to Service so it's truly bypassed
+      usage_unit: newType === "Service" ? "" : prev.usage_unit,
+    }));
+  };
+
   const handleSubmit = async (e) => {
     e?.preventDefault();
     if (submitting) return;
 
+    const isService = formData.type === "Service";
+
+    // Usage unit is NOT required when type is Service
     if (!formData.name.trim() || !formData.selling_price) {
       showToast("Name and selling price are required", "error");
+      return;
+    }
+
+    if (!isService && !formData.usage_unit) {
+      showToast("Usage unit is required for Goods items", "error");
       return;
     }
 
@@ -310,8 +415,6 @@ const ItemForm = () => {
         showToast("Item created", "success");
       }
 
-      // If we were opened from another form (e.g. Purchase Order), go back
-      // there and hand over the created/updated item so it can be pre-selected.
       const returnTo = location.state?.returnTo;
       if (returnTo) {
         navigate(returnTo, {
@@ -328,6 +431,7 @@ const ItemForm = () => {
   };
 
   const title = isEdit ? "Edit item" : "New item";
+  const isService = formData.type === "Service";
 
   return (
     <div className="w-full overflow-x-hidden pb-24 px-2 md:px-4">
@@ -426,7 +530,7 @@ const ItemForm = () => {
                         type="radio"
                         name="type"
                         checked={formData.type === t}
-                        onChange={() => setField("type", t)}
+                        onChange={() => handleTypeChange(t)}
                         className="text-green-500 focus:ring-green-400 border-gray-300"
                       />
                       {t}
@@ -435,16 +539,19 @@ const ItemForm = () => {
                 </div>
               </Field>
 
-              <Field label="Usage unit" hint>
-                <SearchableSelect
-                  value={formData.usage_unit}
-                  onChange={(val) => setField("usage_unit", val)}
-                  options={unitOptions}
-                  placeholder="Select or type to add"
-                  searchPlaceholder="Search units..."
-                  clearable
-                />
-              </Field>
+              {/* Usage Unit: hidden for Service items */}
+              {!isService && (
+                <Field label="Usage unit" hint>
+                  <SearchableSelect
+                    value={formData.usage_unit}
+                    onChange={(val) => setField("usage_unit", val)}
+                    options={unitOptions}
+                    placeholder="Select or type to add"
+                    searchPlaceholder="Search units..."
+                    clearable
+                  />
+                </Field>
+              )}
             </div>
           </Card>
 
@@ -454,7 +561,7 @@ const ItemForm = () => {
             description="How this item is priced and posted when you sell it"
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-4">
-              {/* Sales information */}
+              {/* Selling price */}
               <Field label="Selling price" required>
                 <CurrencyInput
                   currency={formData.selling_currency || defaultCurrency}
@@ -463,6 +570,34 @@ const ItemForm = () => {
                   value={formData.selling_price}
                   onChange={(e) => setField("selling_price", e.target.value)}
                   required
+                />
+                <TaxPreview
+                  price={formData.selling_price}
+                  rate={formData.selling_tax_rate}
+                  taxType={formData.selling_tax_type}
+                  currency={formData.selling_currency || defaultCurrency}
+                />
+              </Field>
+
+              {/* VAT dropdown */}
+              <Field label="VAT" hint>
+                <SearchableSelect
+                  value={formData.selling_tax_rate}
+                  onChange={(val) => setField("selling_tax_rate", val)}
+                  options={vatOptions}
+                  placeholder="Select VAT"
+                  clearable={false}
+                />
+              </Field>
+
+              {/* Tax Type */}
+              <Field label="Tax Type" hint>
+                <SearchableSelect
+                  value={formData.selling_tax_type}
+                  onChange={(val) => setField("selling_tax_type", val)}
+                  options={TAX_TYPE_OPTIONS}
+                  placeholder="Select tax type"
+                  clearable={false}
                 />
               </Field>
 
@@ -497,7 +632,7 @@ const ItemForm = () => {
             description="Cost, expense account, and preferred vendor"
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-4">
-              {/* Purchase information */}
+              {/* Cost price */}
               <Field label="Cost price" required>
                 <CurrencyInput
                   currency={formData.cost_currency || defaultCurrency}
@@ -506,6 +641,34 @@ const ItemForm = () => {
                   value={formData.cost_price}
                   onChange={(e) => setField("cost_price", e.target.value)}
                   required
+                />
+                <TaxPreview
+                  price={formData.cost_price}
+                  rate={formData.cost_tax_rate}
+                  taxType={formData.cost_tax_type}
+                  currency={formData.cost_currency || defaultCurrency}
+                />
+              </Field>
+
+              {/* VAT dropdown */}
+              <Field label="VAT" hint>
+                <SearchableSelect
+                  value={formData.cost_tax_rate}
+                  onChange={(val) => setField("cost_tax_rate", val)}
+                  options={vatOptions}
+                  placeholder="Select VAT"
+                  clearable={false}
+                />
+              </Field>
+
+              {/* Tax Type */}
+              <Field label="Tax Type" hint>
+                <SearchableSelect
+                  value={formData.cost_tax_type}
+                  onChange={(val) => setField("cost_tax_type", val)}
+                  options={TAX_TYPE_OPTIONS}
+                  placeholder="Select tax type"
+                  clearable={false}
                 />
               </Field>
 
