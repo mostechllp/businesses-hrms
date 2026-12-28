@@ -4,7 +4,7 @@ import apiClient from "../../../utils/apiClient";
 
 // ── Fallback options (used until form-options loads) ──
 export const FALLBACK_PROPOSAL_OPTIONS = {
-  statuses: ["Preparing", "Pending", "Sent", "Approved", "Reject"],
+  statuses: [],
   next_serial_no: 1,
 };
 

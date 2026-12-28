@@ -24,6 +24,7 @@ import { inputCls } from "../ui";
 import SearchableSelect from "../../../../components/common/SearchableSelect";
 import DateInput from "../../common/DateInput";
 import { showToast } from "../../../components/common/Toast";
+import { useDefaultCurrency } from "../../../hooks/useDefaultCurrency";
 
 /* ---------- helpers ---------- */
 

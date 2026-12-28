@@ -4,29 +4,15 @@ import apiClient from "../../../utils/apiClient";
 
 // ── Fallback enums (used only if form-options hasn't loaded yet) ──
 export const FALLBACK_CUSTOMER_OPTIONS = {
-  customer_types: ["Individual", "Company"],
-  customer_statuses: ["Active", "Inactive", "Blacklisted"],
-  customer_categories: ["Prospect", "Customer", "Partner"],
-  customer_sources: ["Referral", "Website", "Sales", "Other"],
-  industries: [
-    "IT Services & Software",
-    "Healthcare & Medical",
-    "Manufacturing",
-    "Financial Services",
-    "Retail & E-commerce",
-    "Education",
-    "Real Estate & Construction",
-    "Logistics & Supply Chain",
-    "Services",
-    "Other",
-  ],
-  payment_terms: ["Net 15", "Net 30", "Net 45", "Net 60", "Advance"],
-  preferred_communication: ["Call", "Email", "WhatsApp", "Other"],
-  countries: ["India", "UAE", "USA", "UK", "Singapore", "Australia"],
-  states: [
-    "Maharashtra", "Karnataka", "Gujarat", "Tamil Nadu",
-    "Kerala", "Delhi", "Telangana", "West Bengal",
-  ],
+  customer_types: [],
+  customer_statuses: [],
+  customer_categories: [],
+  customer_sources: [],
+  industries: [],
+  payment_terms: [],
+  preferred_communication: [],
+  countries: [],
+  states: [],
   account_managers: [], // [{id, name, designation, employee_id}]
 };
 

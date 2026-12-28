@@ -2,20 +2,25 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import apiClient from "../../../utils/apiClient";
 
-// ── Fallback enums (used until form-options loads) ──
-export const FALLBACK_ACTIVITY_OPTIONS = {
-  types: ["Call", "Email", "Meeting", "Task", "Site Visit"],
-  related_types: ["Lead", "Customer", "Opportunity", "Internal"],
-  priorities: ["Low", "Medium", "High"],
-  reminders: ["None", "15 min", "1 hour", "1 day"],
-  statuses: ["Planned", "In Progress", "Completed", "Overdue", "Cancelled"],
-  assignees: [], // [{id, name, designation}]
+// Empty baseline options — real values must come from the API.
+// If the API returns nothing, these stay empty so the UI can show
+// an empty state ("Create one first").
+export const EMPTY_ACTIVITY_OPTIONS = {
+  activity_types: [],
+  related_types: [],
+  priorities: [],        // [{ name, color }]
+  priority_names: [],    // ["Low", "Medium", "High"]
+  reminder_options: [],  // [{ name, minutes }]
+  reminder_names: [],    // ["None", "15 min", ...]
+  statuses: [],
+  assignees: [],
   related_records: {
     Lead: [],
     Customer: [],
     Opportunity: [],
     Internal: [{ value: "—", label: "Internal" }],
   },
+  default_duration_minutes: 60,
 };
 
 // ----------------------------------------------------
@@ -28,36 +33,36 @@ export const fromActivityApi = (api = {}) => ({
   activityId: api.activity_id || api.id,
   title: api.title || api.subject || "",
   type: api.type || api.activity_type || "Call",
- relatedToType:
-  api.related_record_type ||
-  api.related_to_type ||
-  api.relatedToType ||
-  api.relation_type ||
-  "Lead",
-relatedToId:
-  api.related_record_id ??
-  api.related_to_id ??
-  api.relatedToId ??
-  api.relation_id ??
-  "",
-relatedToLabel:
-  api.related_to_label ||
-  api.relatedToLabel ||
-  api.related_name ||
-  api.relation_name ||
-  api.related_record_label ||
-  "",
-   assignedTo:
-  api.assigned_employee_name ||
-  api.assigned_employee?.name ||
-  (api.assigned_employee?.first_name || api.assigned_employee?.last_name
-    ? `${api.assigned_employee.first_name || ""} ${api.assigned_employee.last_name || ""}`.trim()
-    : "") ||
-  api.assigned_employee?.username ||
-  api.assigned_employee?.email ||
-  api.assigned_to_name ||
-  api.assignedTo ||
-  "",
+  relatedToType:
+    api.related_record_type ||
+    api.related_to_type ||
+    api.relatedToType ||
+    api.relation_type ||
+    "Lead",
+  relatedToId:
+    api.related_record_id ??
+    api.related_to_id ??
+    api.relatedToId ??
+    api.relation_id ??
+    "",
+  relatedToLabel:
+    api.related_to_label ||
+    api.relatedToLabel ||
+    api.related_name ||
+    api.relation_name ||
+    api.related_record_label ||
+    "",
+  assignedTo:
+    api.assigned_employee_name ||
+    api.assigned_employee?.name ||
+    (api.assigned_employee?.first_name || api.assigned_employee?.last_name
+      ? `${api.assigned_employee.first_name || ""} ${api.assigned_employee.last_name || ""}`.trim()
+      : "") ||
+    api.assigned_employee?.username ||
+    api.assigned_employee?.email ||
+    api.assigned_to_name ||
+    api.assignedTo ||
+    "",
   assignedToId:
     api.assigned_employee_id ??
     api.assigned_employee?.id ??
@@ -86,19 +91,18 @@ relatedToLabel:
   assignedUser: api.assigned_user || null,
 });
 
-
 // Form → API
 export const toActivityApi = (form = {}) => ({
   title: (form.title || "").trim(),
-  activity_type: form.type || "Call",             // server stores "activity_type"
-  related_record_type: form.relatedToType || "",  // server stores "related_record_type"
-  related_record_id: form.relatedToId || null,    // server stores "related_record_id"
+  activity_type: form.type || "Call",
+  related_record_type: form.relatedToType || "",
+  related_record_id: form.relatedToId || null,
   assigned_employee_id: (() => {
-  const v = form.assignedTo ?? form.assignedToId;
-  if (v === "" || v === null || v === undefined) return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-})(),
+    const v = form.assignedTo ?? form.assignedToId;
+    if (v === "" || v === null || v === undefined) return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  })(),
   start_date_time: form.startAt || "",
   end_date_time: form.endAt || "",
   priority: form.priority || "Medium",
@@ -162,7 +166,6 @@ const buildFilename = (base, ext) => {
 // THUNKS
 // ----------------------------------------------------
 
-// GET /activities/form-options  (optional — falls back if 404)
 export const fetchActivityFormOptions = createAsyncThunk(
   "activities/fetchFormOptions",
   async (_, { rejectWithValue }) => {
@@ -186,8 +189,6 @@ export const fetchActivityFormOptions = createAsyncThunk(
   },
 );
 
-// GET /activities
-// GET /activities
 export const fetchActivities = createAsyncThunk(
   "activities/fetchAll",
   async (params = {}, { rejectWithValue }) => {
@@ -206,7 +207,6 @@ export const fetchActivities = createAsyncThunk(
         hasFlag && body.status !== "success" && body.success !== true;
 
       if (body && !isFailure) {
-        // Unwrap either { data: [...] } or the array directly
         return body.data ?? body;
       }
       return rejectWithValue(body?.message || "Failed to fetch activities");
@@ -219,7 +219,6 @@ export const fetchActivities = createAsyncThunk(
   },
 );
 
-// GET /activities/{id}
 export const fetchActivityById = createAsyncThunk(
   "activities/fetchById",
   async (id, { rejectWithValue }) => {
@@ -242,11 +241,6 @@ export const fetchActivityById = createAsyncThunk(
   },
 );
 
-// ----------------------------------------------------
-// LOOKUPS FOR MODAL DROPDOWNS
-// ----------------------------------------------------
-
-// GET /admin/crm/activities/employees
 export const fetchActivityEmployees = createAsyncThunk(
   "activities/fetchEmployees",
   async (_, { rejectWithValue }) => {
@@ -272,7 +266,6 @@ export const fetchActivityEmployees = createAsyncThunk(
   },
 );
 
-// GET /admin/crm/leads  (trimmed for a dropdown)
 export const fetchLeadLookup = createAsyncThunk(
   "activities/fetchLeadLookup",
   async (_, { rejectWithValue }) => {
@@ -298,7 +291,6 @@ export const fetchLeadLookup = createAsyncThunk(
   },
 );
 
-// GET /admin/crm/customers  (trimmed for a dropdown)
 export const fetchCustomerLookup = createAsyncThunk(
   "activities/fetchCustomerLookup",
   async (_, { rejectWithValue }) => {
@@ -324,7 +316,6 @@ export const fetchCustomerLookup = createAsyncThunk(
   },
 );
 
-// GET /admin/crm/opportunities  (trimmed for a dropdown)
 export const fetchOpportunityLookup = createAsyncThunk(
   "activities/fetchOpportunityLookup",
   async (_, { rejectWithValue }) => {
@@ -350,8 +341,6 @@ export const fetchOpportunityLookup = createAsyncThunk(
   },
 );
 
-// POST /activities
-// POST /activities
 export const createActivity = createAsyncThunk(
   "activities/create",
   async (form, { rejectWithValue }) => {
@@ -360,11 +349,12 @@ export const createActivity = createAsyncThunk(
       const response = await apiClient.post("/admin/crm/activities", payload);
 
       const body = response.data;
-      const hasStatus = body && (body.status !== undefined || body.success !== undefined);
-      const isFailure = hasStatus && body.status !== "success" && body.success !== true;
+      const hasStatus =
+        body && (body.status !== undefined || body.success !== undefined);
+      const isFailure =
+        hasStatus && body.status !== "success" && body.success !== true;
 
       if (body && !isFailure) {
-        // Unwrap both possible shapes: { data: {...} } or { ... }
         return body.data ?? body;
       }
       return rejectWithValue(body?.message || "Failed to create activity");
@@ -382,7 +372,6 @@ export const createActivity = createAsyncThunk(
   },
 );
 
-// PUT /activities/{id}
 export const updateActivity = createAsyncThunk(
   "activities/update",
   async ({ id, data }, { rejectWithValue }) => {
@@ -391,8 +380,10 @@ export const updateActivity = createAsyncThunk(
       const response = await apiClient.put(`/admin/crm/activities/${id}`, payload);
 
       const body = response.data;
-      const hasStatus = body && (body.status !== undefined || body.success !== undefined);
-      const isFailure = hasStatus && body.status !== "success" && body.success !== true;
+      const hasStatus =
+        body && (body.status !== undefined || body.success !== undefined);
+      const isFailure =
+        hasStatus && body.status !== "success" && body.success !== true;
 
       if (body && !isFailure) {
         return { id, ...(body.data ?? body) };
@@ -412,15 +403,16 @@ export const updateActivity = createAsyncThunk(
   },
 );
 
-// DELETE /activities/{id}
 export const deleteActivityApi = createAsyncThunk(
   "activities/delete",
   async (id, { rejectWithValue }) => {
     try {
       const response = await apiClient.delete(`/admin/crm/activities/${id}`);
       const body = response.data;
-      const hasStatus = body && (body.status !== undefined || body.success !== undefined);
-      const isFailure = hasStatus && body.status !== "success" && body.success !== true;
+      const hasStatus =
+        body && (body.status !== undefined || body.success !== undefined);
+      const isFailure =
+        hasStatus && body.status !== "success" && body.success !== true;
 
       if (!body || !isFailure) return { id };
       return rejectWithValue(body?.message || "Failed to delete activity");
@@ -433,7 +425,6 @@ export const deleteActivityApi = createAsyncThunk(
   },
 );
 
-// GET /activities/export?format=xlsx|csv|pdf
 export const exportActivities = createAsyncThunk(
   "activities/export",
   async ({ format = "xlsx", filters = {} } = {}, { rejectWithValue }) => {
@@ -495,12 +486,13 @@ const initialState = {
   currentActivityLoading: false,
   currentActivityError: null,
 
-  options: FALLBACK_ACTIVITY_OPTIONS,
+  // Form options — MUST come from API
+  options: EMPTY_ACTIVITY_OPTIONS,
   optionsLoading: false,
   optionsLoaded: false,
   optionsError: null,
 
-    // Lookups for modal dropdowns
+  // Lookups for modal dropdowns
   employeesLookup: [],
   employeesLookupLoading: false,
   employeesLookupError: null,
@@ -564,14 +556,35 @@ const activitySlice = createSlice({
       .addCase(fetchActivityFormOptions.fulfilled, (state, action) => {
         state.optionsLoading = false;
         state.optionsLoaded = true;
+        const api = action.payload || {};
+        // Map API response fields exactly; no hardcoded fallbacks.
         state.options = {
-          ...FALLBACK_ACTIVITY_OPTIONS,
-          ...(action.payload || {}),
+          activity_types: api.activity_types || [],
+          related_types: api.related_types || [],
+          priorities: api.priorities || [],
+          priority_names:
+            api.priority_names ||
+            (api.priorities || []).map((p) => p.name).filter(Boolean),
+          reminder_options: api.reminder_options || [],
+          reminder_names:
+            api.reminder_names ||
+            (api.reminder_options || []).map((r) => r.name).filter(Boolean),
+          statuses: api.statuses || [],
+          assignees: api.assignees || [],
+          related_records: api.related_records || {
+            Lead: [],
+            Customer: [],
+            Opportunity: [],
+            Internal: [{ value: "—", label: "Internal" }],
+          },
+          default_duration_minutes: api.default_duration_minutes ?? 60,
         };
       })
       .addCase(fetchActivityFormOptions.rejected, (state, action) => {
         state.optionsLoading = false;
         state.optionsError = action.payload;
+        // Keep empty options on failure — no hardcoded fallbacks.
+        state.options = { ...EMPTY_ACTIVITY_OPTIONS };
       })
 
       // ── List ──
@@ -615,7 +628,7 @@ const activitySlice = createSlice({
         state.currentActivityError = action.payload;
       })
 
-            // ── Employees lookup ──
+      // ── Employees lookup ──
       .addCase(fetchActivityEmployees.pending, (state) => {
         state.employeesLookupLoading = true;
         state.employeesLookupError = null;

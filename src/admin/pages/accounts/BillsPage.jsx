@@ -35,9 +35,6 @@ import {
   RefreshCw,
   AlertCircle,
   Paperclip,
-  MessageSquare,
-  MoreVertical,
-  File,
   ExternalLink,
 } from "lucide-react";
 import ConfirmModal from "../../components/common/ConfirmModal";
@@ -172,25 +169,12 @@ const formatFileSize = (bytes) => {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-const handleDownloadAttachment = async (url, filename) => {
-  if (!url) return;
-  try {
-    // Fetching the blob allows cross-origin download with a specific filename
-    const response = await fetch(url);
-    const blob = await response.blob();
-    const blobUrl = window.URL.createObjectURL(blob);
-
-    const a = document.createElement("a");
-    a.href = blobUrl;
-    a.download = filename || "attachment";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.URL.revokeObjectURL(blobUrl);
-  } catch (err) {
-    // Fallback: if CORS blocks the fetch, open in new tab
-    window.open(url, "_blank");
-  }
+// Format amount using the currency from API (e.g. "AED 44.00")
+const formatMoney = (value, currency) => {
+  const n = Number(value);
+  const safe = Number.isFinite(n) ? n : 0;
+  const code = (currency || "AED").toUpperCase();
+  return `${code} ${safe.toFixed(2)}`;
 };
 
 /* ---------- page ---------- */
@@ -198,7 +182,7 @@ const handleDownloadAttachment = async (url, filename) => {
 const BillsPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
-const openBillId = location.state?.openBillId ?? null;
+  const openBillId = location.state?.openBillId ?? null;
   const dispatch = useDispatch();
   const fileInputRef = useRef(null);
   const attachmentsPopRef = useRef(null);
@@ -212,8 +196,6 @@ const openBillId = location.state?.openBillId ?? null;
     summary,
     formOptions,
     submitting,
-    exporting,
-    importing,
   } = useSelector((s) => s.bills);
 
   // UI State
@@ -226,7 +208,6 @@ const openBillId = location.state?.openBillId ?? null;
 
   // Attachments popover state
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
-  const [showInPortal, setShowInPortal] = useState(true);
   const [deletingAttachmentId, setDeletingAttachmentId] = useState(null);
 
   // Filter & Sort State
@@ -305,40 +286,37 @@ const openBillId = location.state?.openBillId ?? null;
   );
 
   useEffect(() => {
-  if (!openBillId) return;
+    if (!openBillId) return;
 
-  let cancelled = false;
-  const run = async () => {
-    // try from the already-loaded list first
-    const inList = bills.find((b) => String(b.id) === String(openBillId));
-    if (inList) {
-      if (!cancelled) openBillDrawer(inList);
-      navigate(location.pathname, { replace: true, state: {} });
-      return;
-    }
-    // otherwise fetch it directly
-    try {
-      const full = await dispatch(fetchBillById(openBillId)).unwrap();
-      if (!cancelled && full) {
-        setSelectedBill(full);
-        setAttachmentsOpen(false);
+    let cancelled = false;
+    const run = async () => {
+      const inList = bills.find((b) => String(b.id) === String(openBillId));
+      if (inList) {
+        if (!cancelled) openBillDrawer(inList);
+        navigate(location.pathname, { replace: true, state: {} });
+        return;
       }
-    } catch {
-      /* ignore */
-    }
-    if (!cancelled) {
-      navigate(location.pathname, { replace: true, state: {} });
-    }
-  };
+      try {
+        const full = await dispatch(fetchBillById(openBillId)).unwrap();
+        if (!cancelled && full) {
+          setSelectedBill(full);
+          setAttachmentsOpen(false);
+        }
+      } catch {
+        /* ignore */
+      }
+      if (!cancelled) {
+        navigate(location.pathname, { replace: true, state: {} });
+      }
+    };
 
-  run();
-  return () => {
-    cancelled = true;
-  };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [openBillId]);
+    run();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openBillId]);
 
-  // When a row is clicked, fetch full detail (items, payments, attachments)
   const openBillDrawer = async (bill) => {
     setSelectedBill(bill);
     setAttachmentsOpen(false);
@@ -350,7 +328,6 @@ const openBillId = location.state?.openBillId ?? null;
     }
   };
 
-  // Filtering & Sorting (client-side refinement on top of server response)
   const processedBills = useMemo(() => {
     let result = bills.filter((b) => {
       const q = searchQuery.toLowerCase();
@@ -401,7 +378,6 @@ const openBillId = location.state?.openBillId ?? null;
     setDeleteError(null);
   };
 
-  // ---- Real API actions ----
   const handleDownloadPdf = async () => {
     if (!selectedBill) return;
     try {
@@ -428,10 +404,9 @@ const openBillId = location.state?.openBillId ?? null;
 
   const handleRecordPayment = async () => {
     if (!selectedBill) return;
+    const currency = selectedBill.currency || "AED";
     const amountStr = window.prompt(
-      `Enter payment amount (balance due: ₹${Number(
-        selectedBill.balanceDue,
-      ).toFixed(2)})`,
+      `Enter payment amount (balance due: ${formatMoney(selectedBill.balanceDue, currency)})`,
       String(selectedBill.balanceDue),
     );
     if (!amountStr) return;
@@ -452,7 +427,6 @@ const openBillId = location.state?.openBillId ?? null;
     }
   };
 
-  // ---- Delete attachment ----
   const handleDeleteAttachment = async (attachmentId) => {
     if (!selectedBill?.id || !attachmentId) return;
     setDeletingAttachmentId(attachmentId);
@@ -476,7 +450,6 @@ const openBillId = location.state?.openBillId ?? null;
     }
   };
 
-  // ---- Export handler ----
   const handleExport = async (format) => {
     const result = await dispatch(
       exportBills({
@@ -497,7 +470,6 @@ const openBillId = location.state?.openBillId ?? null;
     }
   };
 
-  // ---- Import handler ----
   const handleImport = async (formData) => {
     const file = formData?.get?.("file") ?? formData;
     if (!file) throw new Error("No file provided");
@@ -527,7 +499,6 @@ const openBillId = location.state?.openBillId ?? null;
     }
   };
 
-  // Prefer API summary; fall back to computed counts
   const total = summary?.total ?? pagination.total ?? bills.length;
   const drafts =
     summary?.draft ??
@@ -543,6 +514,7 @@ const openBillId = location.state?.openBillId ?? null;
     : ["Draft", "Open", "Partially Paid", "Paid", "Overdue", "Closed"];
 
   const attachments = selectedBill?.attachments || [];
+  const selectedCurrency = selectedBill?.currency || "AED";
 
   return (
     <div className="w-full overflow-x-hidden px-2 md:px-4">
@@ -844,7 +816,7 @@ const openBillId = location.state?.openBillId ?? null;
 
                         {visibleColumns.total && (
                           <td className="px-3 md:px-4 py-2 md:py-3 text-right text-xs md:text-sm font-semibold text-gray-800 dark:text-gray-100 tabular-nums">
-                            ₹{Number(bill.total).toFixed(2)}
+                            {formatMoney(bill.total, bill.currency)}
                           </td>
                         )}
 
@@ -935,7 +907,6 @@ const openBillId = location.state?.openBillId ?? null;
 
                   {attachmentsOpen && (
                     <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl z-50 overflow-hidden animate-fade-in">
-                      {/* Popover header */}
                       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700">
                         <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
                           Attachments
@@ -949,7 +920,6 @@ const openBillId = location.state?.openBillId ?? null;
                         </button>
                       </div>
 
-                      {/* File list */}
                       {attachments.length === 0 ? (
                         <div className="px-4 py-6 text-center text-xs text-gray-500">
                           No attachments yet.
@@ -991,7 +961,6 @@ const openBillId = location.state?.openBillId ?? null;
                                 </div>
 
                                 <div className="flex items-center gap-1 shrink-0">
-                                  {/* Open in new tab */}
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -1004,7 +973,6 @@ const openBillId = location.state?.openBillId ?? null;
                                     <ExternalLink size={14} />
                                   </button>
 
-                                  {/* Delete */}
                                   <button
                                     type="button"
                                     disabled={deletingAttachmentId === att.id}
@@ -1135,7 +1103,7 @@ const openBillId = location.state?.openBillId ?? null;
                             ""}
                         </span>
                         <span className="font-semibold tabular-nums text-gray-800 dark:text-gray-100">
-                          ₹{Number(p.amount ?? 0).toFixed(2)}
+                          {formatMoney(p.amount, selectedCurrency)}
                         </span>
                       </li>
                     ))}
@@ -1205,7 +1173,7 @@ const openBillId = location.state?.openBillId ?? null;
   );
 };
 
-/* ---------- sub-components (unchanged, included for completeness) ---------- */
+/* ---------- sub-components ---------- */
 
 const MiniStat = ({ label, value, icon, color }) => {
   const bg =
@@ -1329,147 +1297,152 @@ const LifeStep = ({ icon: Icon, label, tone }) => {
   );
 };
 
-const BillPreview = ({ bill }) => (
-  <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-6 sm:p-8 mx-auto max-w-3xl relative text-gray-800 dark:text-gray-200 shadow-soft">
-    {bill.status === "Draft" && (
-      <div className="absolute top-3 left-3 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-gray-200 dark:bg-gray-700 text-gray-500 rounded-full">
-        Draft
-      </div>
-    )}
+const BillPreview = ({ bill }) => {
+  const currency = bill.currency || "AED";
+  return (
+    <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-6 sm:p-8 mx-auto max-w-3xl relative text-gray-800 dark:text-gray-200 shadow-soft">
+      {bill.status === "Draft" && (
+        <div className="absolute top-3 left-3 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-gray-200 dark:bg-gray-700 text-gray-500 rounded-full">
+          Draft
+        </div>
+      )}
 
-    <div className="flex justify-between items-start mb-8 pb-4 border-b border-gray-200 dark:border-gray-700">
-      <div className="text-[11.5px] space-y-0.5">
-        <p className="font-semibold text-gray-800 dark:text-gray-100">Fidha</p>
-        <p className="text-gray-500">Kerala</p>
-        <p className="text-gray-500">India</p>
-        <p className="text-gray-500">fidh3549@gmail.com</p>
+      <div className="flex justify-between items-start mb-8 pb-4 border-b border-gray-200 dark:border-gray-700">
+        <div className="text-[11.5px] space-y-0.5">
+          <p className="font-semibold text-gray-800 dark:text-gray-100">Fidha</p>
+          <p className="text-gray-500">Kerala</p>
+          <p className="text-gray-500">India</p>
+          <p className="text-gray-500">fidh3549@gmail.com</p>
+        </div>
+        <div className="text-right">
+          <h1 className="text-xl font-semibold tracking-tight text-gray-800 dark:text-gray-100">
+            Bill
+          </h1>
+          <p className="text-[11px] text-gray-500 mt-1">#{bill.billNumber}</p>
+          <div className="mt-3">
+            <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
+              Balance due
+            </p>
+            <p className="text-base font-semibold text-gray-800 dark:text-gray-50 tabular-nums">
+              {formatMoney(bill.balanceDue, currency)}
+            </p>
+          </div>
+        </div>
       </div>
-      <div className="text-right">
-        <h1 className="text-xl font-semibold tracking-tight text-gray-800 dark:text-gray-100">
-          Bill
-        </h1>
-        <p className="text-[11px] text-gray-500 mt-1">#{bill.billNumber}</p>
-        <div className="mt-3">
+
+      <div className="grid grid-cols-2 gap-4 text-[11.5px] mb-6">
+        <div className="space-y-1">
           <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
-            Balance due
+            Bill from
           </p>
-          <p className="text-base font-semibold text-gray-800 dark:text-gray-50 tabular-nums">
-            ₹{Number(bill.balanceDue).toFixed(2)}
+          <p className="font-medium text-gray-800 dark:text-gray-100">
+            {bill.vendor}
+          </p>
+        </div>
+        <div className="text-right space-y-0.5 text-gray-500">
+          <p>
+            Bill date{" "}
+            <span className="text-gray-800 dark:text-gray-100 ml-1">
+              {bill.date}
+            </span>
+          </p>
+          <p>
+            Due date{" "}
+            <span className="text-gray-800 dark:text-gray-100 ml-1">
+              {bill.dueDate}
+            </span>
+          </p>
+          <p>
+            Terms{" "}
+            <span className="text-gray-800 dark:text-gray-100 ml-1">
+              {bill.paymentTerms}
+            </span>
           </p>
         </div>
       </div>
-    </div>
 
-    <div className="grid grid-cols-2 gap-4 text-[11.5px] mb-6">
-      <div className="space-y-1">
-        <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
-          Bill from
-        </p>
-        <p className="font-medium text-gray-800 dark:text-gray-100">
-          {bill.vendor}
-        </p>
-      </div>
-      <div className="text-right space-y-0.5 text-gray-500">
-        <p>
-          Bill date{" "}
-          <span className="text-gray-800 dark:text-gray-100 ml-1">
-            {bill.date}
-          </span>
-        </p>
-        <p>
-          Due date{" "}
-          <span className="text-gray-800 dark:text-gray-100 ml-1">
-            {bill.dueDate}
-          </span>
-        </p>
-        <p>
-          Terms{" "}
-          <span className="text-gray-800 dark:text-gray-100 ml-1">
-            {bill.paymentTerms}
-          </span>
-        </p>
-      </div>
-    </div>
-
-    <table className="w-full border-collapse text-[11.5px] mb-4">
-      <thead>
-        <tr className="bg-gray-50 dark:bg-gray-700/50 border-y border-gray-200 dark:border-gray-700">
-          <th className="text-left text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2 w-6">
-            #
-          </th>
-          <th className="text-left text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2">
-            Item
-          </th>
-          <th className="text-right text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2">
-            Qty
-          </th>
-          <th className="text-right text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2">
-            Rate
-          </th>
-          <th className="text-right text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2">
-            Amount
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {bill.items?.map((item, idx) => (
-          <tr
-            key={item.id ?? idx}
-            className="border-b border-gray-200 dark:border-gray-700"
-          >
-            <td className="py-2 px-2 text-gray-400 tabular-nums">{idx + 1}</td>
-            <td className="py-2 px-2">
-              <p className="font-medium text-gray-800 dark:text-gray-100">
-                {item.name}
-              </p>
-              {item.description && (
-                <p className="text-[10px] text-gray-500 mt-0.5">
-                  {item.description}
-                </p>
-              )}
-            </td>
-            <td className="py-2 px-2 text-right tabular-nums">
-              {Number(item.quantity).toFixed(2)}
-            </td>
-            <td className="py-2 px-2 text-right tabular-nums">
-              {Number(item.rate).toFixed(2)}
-            </td>
-            <td className="py-2 px-2 text-right tabular-nums">
-              {Number(item.amount).toFixed(2)}
-            </td>
+      <table className="w-full border-collapse text-[11.5px] mb-4">
+        <thead>
+          <tr className="bg-gray-50 dark:bg-gray-700/50 border-y border-gray-200 dark:border-gray-700">
+            <th className="text-left text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2 w-6">
+              #
+            </th>
+            <th className="text-left text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2">
+              Item
+            </th>
+            <th className="text-right text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2">
+              Qty
+            </th>
+            <th className="text-right text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2">
+              Rate
+            </th>
+            <th className="text-right text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2">
+              Amount
+            </th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {bill.items?.map((item, idx) => (
+            <tr
+              key={item.id ?? idx}
+              className="border-b border-gray-200 dark:border-gray-700"
+            >
+              <td className="py-2 px-2 text-gray-400 tabular-nums">{idx + 1}</td>
+              <td className="py-2 px-2">
+                <p className="font-medium text-gray-800 dark:text-gray-100">
+                  {item.name}
+                </p>
+                {item.description && (
+                  <p className="text-[10px] text-gray-500 mt-0.5">
+                    {item.description}
+                  </p>
+                )}
+              </td>
+              <td className="py-2 px-2 text-right tabular-nums">
+                {Number(item.quantity).toFixed(2)}
+              </td>
+              <td className="py-2 px-2 text-right tabular-nums">
+                {Number(item.rate).toFixed(2)}
+              </td>
+              <td className="py-2 px-2 text-right tabular-nums">
+                {Number(item.amount).toFixed(2)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
-    <div className="flex justify-end">
-      <div className="w-64 text-[11.5px]">
-        <div className="flex justify-between py-1 text-gray-500">
-          <span>Subtotal</span>
-          <span className="text-gray-800 dark:text-gray-100 tabular-nums">
-            {Number(bill.subTotal).toFixed(2)}
-          </span>
+      <div className="flex justify-end">
+        <div className="w-64 text-[11.5px]">
+          <div className="flex justify-between py-1 text-gray-500">
+            <span>Subtotal</span>
+            <span className="text-gray-800 dark:text-gray-100 tabular-nums">
+              {formatMoney(bill.subTotal, currency)}
+            </span>
+          </div>
+          <div className="flex justify-between py-2 border-t border-gray-200 dark:border-gray-700 font-semibold text-gray-800 dark:text-gray-100">
+            <span>Total</span>
+            <span className="tabular-nums">
+              {formatMoney(bill.total, currency)}
+            </span>
+          </div>
+          <div className="flex justify-between py-1.5 bg-gray-50 dark:bg-gray-700/50 px-2 rounded mt-1 text-gray-700 dark:text-gray-300">
+            <span className="font-medium">Balance due</span>
+            <span className="font-semibold tabular-nums">
+              {formatMoney(bill.balanceDue, currency)}
+            </span>
+          </div>
         </div>
-        <div className="flex justify-between py-2 border-t border-gray-200 dark:border-gray-700 font-semibold text-gray-800 dark:text-gray-100">
-          <span>Total</span>
-          <span className="tabular-nums">₹{Number(bill.total).toFixed(2)}</span>
-        </div>
-        <div className="flex justify-between py-1.5 bg-gray-50 dark:bg-gray-700/50 px-2 rounded mt-1 text-gray-700 dark:text-gray-300">
-          <span className="font-medium">Balance due</span>
-          <span className="font-semibold tabular-nums">
-            ₹{Number(bill.balanceDue).toFixed(2)}
-          </span>
+      </div>
+
+      <div className="mt-10 flex justify-end text-[10.5px] text-gray-500">
+        <div className="text-center">
+          <div className="w-40 h-px bg-gray-300 dark:bg-gray-700 mb-1"></div>
+          <p className="text-[9.5px]">Authorized signature</p>
         </div>
       </div>
     </div>
-
-    <div className="mt-10 flex justify-end text-[10.5px] text-gray-500">
-      <div className="text-center">
-        <div className="w-40 h-px bg-gray-300 dark:bg-gray-700 mb-1"></div>
-        <p className="text-[9.5px]">Authorized signature</p>
-      </div>
-    </div>
-  </div>
-);
+  );
+};
 
 export default BillsPage;

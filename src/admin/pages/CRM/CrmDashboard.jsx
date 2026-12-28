@@ -33,7 +33,6 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
 } from "recharts";
 import {
@@ -44,23 +43,6 @@ import {
 // ------------------------------------------------------------
 // Config
 // ------------------------------------------------------------
-const CARD_COLOR_MAP = {
-  blue: "bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400",
-  green: "bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400",
-  red: "bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400",
-  amber: "bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400",
-  orange:
-    "bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400",
-  indigo:
-    "bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400",
-  purple:
-    "bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400",
-  teal: "bg-teal-100 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400",
-  violet:
-    "bg-violet-100 dark:bg-violet-900/30 text-violet-600 dark:text-violet-400",
-  gray: "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400",
-};
-
 const priorityBadge = (priority) => {
   const map = {
     High: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
@@ -80,10 +62,10 @@ const formatDate = (d) => {
 
 const formatCurrency = (n) => {
   const v = Number(n || 0);
-  if (v >= 10000000) return `₹${(v / 10000000).toFixed(2)}Cr`;
-  if (v >= 100000) return `₹${(v / 100000).toFixed(2)}L`;
-  if (v >= 1000) return `₹${(v / 1000).toFixed(0)}K`;
-  return `₹${v}`;
+  if (v >= 10000000) return `AED ${(v / 10000000).toFixed(2)}Cr`;
+  if (v >= 100000) return `AED ${(v / 100000).toFixed(2)}L`;
+  if (v >= 1000) return `AED ${(v / 1000).toFixed(0)}K`;
+  return `AED ${v}`;
 };
 
 const ICON_BY_NAME = {
@@ -105,11 +87,10 @@ const SECONDARY_CARD_DEFS = [
   { key: "averageDealValue", icon: DollarSign, color: "teal" },
 ];
 
-// Shared heights for the two activity panels
 const PANEL_MAX_H = "max-h-[440px]";
 const ACTIVITY_LIST_MAX_H = "max-h-[380px]";
 
-/* ---------- shared primitives (mirrors AccountsDashboard) ---------- */
+/* ---------- shared primitives ---------- */
 
 const Card = ({ title, icon: Icon, children, className = "" }) => (
   <div
@@ -203,7 +184,7 @@ const KpiStat = ({ label, value, sub, icon: Icon, color, trend, fmt }) => {
         )}
       </div>
       <div className={`text-xl md:text-2xl font-bold ${fg} tabular-nums`}>
-        {fmt ? fmt(value) : value}
+        {fmt ? fmt(value ?? 0) : (value ?? 0)}
       </div>
       <div className="text-[10px] md:text-xs text-gray-500 dark:text-gray-400 font-medium">
         {label}
@@ -217,9 +198,12 @@ const KpiStat = ({ label, value, sub, icon: Icon, color, trend, fmt }) => {
   );
 };
 
-const Empty = () => (
-  <div className="flex items-center justify-center h-full min-h-[160px] text-xs text-gray-400 dark:text-gray-500">
-    No data available yet
+const NoData = ({ minHeight = "min-h-[280px]" }) => (
+  <div
+    className={`flex flex-col items-center justify-center ${minHeight} text-gray-400 dark:text-gray-500`}
+  >
+    <BarChart3 size={28} className="mb-2 opacity-40" />
+    <p className="text-xs font-medium">No data available yet</p>
   </div>
 );
 
@@ -261,24 +245,30 @@ const CrmDashboard = () => {
   }, [dispatch, filters]);
 
   const {
-    kpis,
-    salesPipeline,
-    leadSources,
-    monthlySales,
-    upcomingActivities,
-    recentActivities,
-    filters: filterOptions,
-  } = data;
+    kpis = {},
+    salesPipeline = [],
+    leadSources = [],
+    monthlySales = {
+      labels: [],
+      deals: [],
+      values: [],
+      formattedValues: [],
+      series: [],
+    },
+    upcomingActivities = [],
+    recentActivities = [],
+    filters: filterOptions = {},
+  } = data || {};
 
   const handleRefresh = () => dispatch(fetchCrmDashboard(filters));
   const setFilter = (k, v) => dispatch(setDashboardFilter({ [k]: v }));
 
   const pipelineChart = useMemo(
     () =>
-      salesPipeline.map((s) => ({
+      (salesPipeline || []).map((s) => ({
         stage: s.stage,
-        count: s.count,
-        value: s.value,
+        count: Number(s.count) || 0,
+        value: Number(s.value) || 0,
         formatted_value: s.formattedValue,
         color: s.color,
       })),
@@ -287,29 +277,50 @@ const CrmDashboard = () => {
 
   const sourceChart = useMemo(
     () =>
-      leadSources.map((s) => ({
+      (leadSources || []).map((s) => ({
         name: s.source,
-        value: s.count,
-        percentage: s.percentage,
+        value: Number(s.count) || 0,
+        percentage: Number(s.percentage) || 0,
         color: s.color,
       })),
     [leadSources],
   );
 
-  const salesTrend = useMemo(
-    () =>
-      monthlySales.series.length
-        ? monthlySales.series
-        : monthlySales.labels.map((m, i) => ({
-            month: m,
-            deals: monthlySales.deals?.[i] ?? 0,
-            value: monthlySales.values?.[i] ?? 0,
-            formattedValue: monthlySales.formattedValues?.[i] ?? null,
-          })),
-    [monthlySales],
+  const salesTrend = useMemo(() => {
+    const ms = monthlySales || {};
+    if (Array.isArray(ms.series) && ms.series.length > 0) {
+      return ms.series.map((r) => ({
+        month: r.month || "",
+        deals: Number(r.deals) || 0,
+        value: Number(r.value) || 0,
+        formattedValue: r.formattedValue ?? r.formatted_value ?? null,
+      }));
+    }
+    const labels = ms.labels || [];
+    if (labels.length === 0) return [];
+    return labels.map((m, i) => ({
+      month: m,
+      deals: Number(ms.deals?.[i]) || 0,
+      value: Number(ms.values?.[i]) || 0,
+      formattedValue: ms.formattedValues?.[i] ?? null,
+    }));
+  }, [monthlySales]);
+
+  // Treat all-zero placeholder payloads as "no data"
+  const hasPipelineData = useMemo(
+    () => pipelineChart.some((r) => r.count > 0 || r.value > 0),
+    [pipelineChart],
+  );
+  const hasSourceData = useMemo(
+    () => sourceChart.some((r) => r.value > 0),
+    [sourceChart],
+  );
+  const hasSalesTrendData = useMemo(
+    () => salesTrend.some((r) => r.deals > 0 || r.value > 0),
+    [salesTrend],
   );
 
-  if (loading && !data.kpis?.totalLeads?.label) {
+  if (loading && !kpis?.totalLeads?.label) {
     return (
       <div className="w-full py-16 text-center text-xs text-gray-400 dark:text-gray-500">
         Loading CRM dashboard…
@@ -345,37 +356,33 @@ const CrmDashboard = () => {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mb-5">
         <KpiStat
           label={kpis.totalLeads?.label || "Total Leads"}
-          value={kpis.totalLeads?.display}
+          value={kpis.totalLeads?.display ?? 0}
           sub="All leads"
           icon={Users}
           color="blue"
-          fmt={(v) => v}
         />
         <KpiStat
           label={kpis.totalCustomers?.label || "Total Customers"}
-          value={kpis.totalCustomers?.display}
+          value={kpis.totalCustomers?.display ?? 0}
           sub="Active customers"
           icon={UserCheck}
           color="green"
-          fmt={(v) => v}
         />
         <KpiStat
           label={kpis.openOpportunities?.label || "Open Opportunities"}
-          value={kpis.openOpportunities?.display}
+          value={kpis.openOpportunities?.display ?? 0}
           sub="In pipeline"
           icon={Briefcase}
           color="purple"
-          fmt={(v) => v}
         />
         <KpiStat
           label={
             kpis.estimatedOpenDealValue?.label || "Estimated Open Deal Value"
           }
-          value={kpis.estimatedOpenDealValue?.display}
+          value={kpis.estimatedOpenDealValue?.display ?? 0}
           sub="Total pipeline value"
           icon={IndianRupee}
           color="amber"
-          fmt={(v) => v}
         />
       </div>
 
@@ -387,10 +394,9 @@ const CrmDashboard = () => {
             <KpiStat
               key={key}
               label={kpi.label}
-              value={kpi.display}
+              value={kpi.display ?? 0}
               icon={icon}
               color={color}
-              fmt={(v) => v}
             />
           );
         })}
@@ -446,8 +452,9 @@ const CrmDashboard = () => {
         {filters.salesperson_id && (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-gray-100 dark:bg-gray-700/50 rounded-full">
             <i className="fas fa-user text-gray-400"></i>
-            {salespersons.find((s) => String(s.id) === String(filters.salesperson_id))
-              ?.name || filters.salesperson_id}
+            {salespersons.find(
+              (s) => String(s.id) === String(filters.salesperson_id),
+            )?.name || filters.salesperson_id}
           </span>
         )}
         {filters.team_id && (
@@ -461,8 +468,8 @@ const CrmDashboard = () => {
       {/* ---- Charts ---- */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-5 mb-4 md:mb-5">
         <Card title="Sales Pipeline" icon={BarChart3}>
-          {pipelineChart.length === 0 ? (
-            <Empty />
+          {!hasPipelineData ? (
+            <NoData />
           ) : (
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={pipelineChart}>
@@ -494,8 +501,8 @@ const CrmDashboard = () => {
         </Card>
 
         <Card title="Lead Sources">
-          {sourceChart.length === 0 ? (
-            <Empty />
+          {!hasSourceData ? (
+            <NoData />
           ) : (
             <ResponsiveContainer width="100%" height={280}>
               <PieChart>
@@ -531,67 +538,66 @@ const CrmDashboard = () => {
       </div>
 
       {/* ---- Monthly Sales ---- */}
-      <Card
-        title="Monthly Sales"
-        className="mb-4 md:mb-5"
-      >
-        <div className="flex items-center justify-end gap-3 text-xs mb-4">
-          <LegendDot color="bg-blue-500" label="Deals" />
-          <LegendDot color="bg-emerald-500" label="Value" />
-        </div>
-        {salesTrend.length === 0 ? (
-          <Empty />
+      <Card title="Monthly Sales" className="mb-4 md:mb-5">
+        {!hasSalesTrendData ? (
+          <NoData minHeight="min-h-[300px]" />
         ) : (
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={salesTrend}>
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke="#e5e7eb"
-                opacity={0.3}
-              />
-              <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-              <YAxis
-                yAxisId="left"
-                tick={{ fontSize: 11 }}
-                allowDecimals={false}
-              />
-              <YAxis
-                yAxisId="right"
-                orientation="right"
-                tick={{ fontSize: 11 }}
-                tickFormatter={formatCurrency}
-              />
-              <Tooltip
-                formatter={(value, name, entry) =>
-                  name === "value"
-                    ? [
-                        entry.payload.formattedValue || formatCurrency(value),
-                        "Value",
-                      ]
-                    : [value, "Deals"]
-                }
-                contentStyle={{ fontSize: 12, borderRadius: 8 }}
-              />
-              <Line
-                yAxisId="left"
-                type="monotone"
-                dataKey="deals"
-                stroke="#3b82f6"
-                strokeWidth={2}
-                dot={{ r: 3 }}
-                name="deals"
-              />
-              <Line
-                yAxisId="right"
-                type="monotone"
-                dataKey="value"
-                stroke="#10b981"
-                strokeWidth={2}
-                dot={{ r: 3 }}
-                name="value"
-              />
-            </LineChart>
-          </ResponsiveContainer>
+          <>
+            <div className="flex items-center justify-end gap-3 text-xs mb-4">
+              <LegendDot color="bg-blue-500" label="Deals" />
+              <LegendDot color="bg-emerald-500" label="Value" />
+            </div>
+            <ResponsiveContainer width="100%" height={300}>
+              <LineChart data={salesTrend}>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="#e5e7eb"
+                  opacity={0.3}
+                />
+                <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+                <YAxis
+                  yAxisId="left"
+                  tick={{ fontSize: 11 }}
+                  allowDecimals={false}
+                />
+                <YAxis
+                  yAxisId="right"
+                  orientation="right"
+                  tick={{ fontSize: 11 }}
+                  tickFormatter={formatCurrency}
+                />
+                <Tooltip
+                  formatter={(value, name, entry) =>
+                    name === "value"
+                      ? [
+                          entry.payload.formattedValue || formatCurrency(value),
+                          "Value",
+                        ]
+                      : [value, "Deals"]
+                  }
+                  contentStyle={{ fontSize: 12, borderRadius: 8 }}
+                />
+                <Line
+                  yAxisId="left"
+                  type="monotone"
+                  dataKey="deals"
+                  stroke="#3b82f6"
+                  strokeWidth={2}
+                  dot={{ r: 3 }}
+                  name="deals"
+                />
+                <Line
+                  yAxisId="right"
+                  type="monotone"
+                  dataKey="value"
+                  stroke="#10b981"
+                  strokeWidth={2}
+                  dot={{ r: 3 }}
+                  name="value"
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </>
         )}
       </Card>
 
@@ -613,7 +619,7 @@ const CrmDashboard = () => {
           </div>
 
           {upcomingActivities.length === 0 ? (
-            <Empty />
+            <NoData minHeight="min-h-[200px]" />
           ) : (
             <div
               className={`flex-1 overflow-auto scrollbar-thin ${ACTIVITY_LIST_MAX_H}`}
@@ -718,14 +724,14 @@ const CrmDashboard = () => {
             )}
           </div>
 
-          <div
-            className={`flex-1 overflow-y-auto scrollbar-thin ${ACTIVITY_LIST_MAX_H}`}
-          >
-            <div className="p-4 space-y-3">
-              {recentActivities.length === 0 ? (
-                <Empty />
-              ) : (
-                recentActivities.map((act) => {
+          {recentActivities.length === 0 ? (
+            <NoData minHeight="min-h-[200px]" />
+          ) : (
+            <div
+              className={`flex-1 overflow-y-auto scrollbar-thin ${ACTIVITY_LIST_MAX_H}`}
+            >
+              <div className="p-4 space-y-3">
+                {recentActivities.map((act) => {
                   const Icon = ICON_BY_NAME[act.icon] || AlertCircle;
                   return (
                     <div
@@ -748,10 +754,10 @@ const CrmDashboard = () => {
                       </div>
                     </div>
                   );
-                })
-              )}
+                })}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 

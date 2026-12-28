@@ -4,14 +4,14 @@ import apiClient from "../../../utils/apiClient";
 
 // ── Fallback enums (used until form-options loads) ──
 export const FALLBACK_QUOTATION_OPTIONS = {
-  statuses: ["draft", "sent", "viewed", "accepted", "rejected", "expired", "cancelled"],
-  currencies: ["INR", "AED", "USD", "EUR", "GBP"],
-  payment_terms: ["Net 15", "Net 30", "Net 45", "Net 60", "Advance"],
+  statuses: [],
+  currencies: [],
+  payment_terms: [],
   customers: [],
   leads: [],
   products: [],
   products_detail: [],
-  tax_percents: [0, 5, 12, 18, 28],
+  tax_percents: [],
 };
 
 // ----------------------------------------------------
