@@ -5,49 +5,68 @@ import apiClient from "../../../../utils/apiClient";
 /* ---------- helpers ---------- */
 
 // Map internal camelCase address → backend snake_case object (NOT a string!)
+// src/store/slices/accounts/customersSlice.js
 const toBackendAddress = (addr) => {
   if (!addr) return null;
   const out = {
     attention: addr.attention || "",
+    country: addr.country || "",
     street1: addr.street1 || "",
     street2: addr.street2 || "",
     city: addr.city || "",
     state: addr.state || "",
     pin_code: addr.pinCode || "",
     phone: addr.phone || "",
+    fax: addr.fax || "",
   };
-  // Return null only if every field is empty
   const hasValue = Object.values(out).some((v) => v !== "");
   return hasValue ? out : null;
 };
 
-// Build the shared payload body used by both create & update
-// Build the shared payload body used by both create & update
+// In buildCustomerPayload:
 const buildCustomerPayload = (customerData) => {
   const currencies = (customerData.currencies || []).map((c) =>
     typeof c === "string" ? c : c.value ?? c.code,
   );
 
-  // Ensure base_currency is in currencies list
-  const baseCurrency =
-    customerData.baseCurrency || currencies[0] || null;
+  const baseCurrency = customerData.baseCurrency || currencies[0] || null;
+  const paymentMode =
+    String(customerData.paymentMode || "Credit").toLowerCase() === "cash"
+      ? "Cash"
+      : "Credit";
 
   return {
     customer_type: customerData.type || null,
     salutation: customerData.salutation || null,
     first_name: customerData.firstName || null,
     last_name: customerData.lastName || null,
-    
-    // ✅ FIX: Only use company name if it exists, otherwise null
-    company_name: customerData.companyName?.trim() || null, 
-    
+    company_name: customerData.companyName?.trim() || null,
     display_name: customerData.displayName || null,
     email: customerData.email || null,
     country: customerData.country || null,
     work_phone: customerData.workPhone || null,
     mobile: customerData.mobile || null,
+
+    // Tax Information (Zoho style)
     gstin_pan: customerData.pan || null,
-    currencies: currencies.length ? currencies : baseCurrency ? [baseCurrency] : [],
+    tax_registration_number: customerData.pan || null,
+    place_of_supply: customerData.placeOfSupply || null,
+    tin: customerData.tin || null,
+    buyer_id: customerData.buyerId || null,
+    legal_name: customerData.legalName || null,
+    tax_exempt: Boolean(customerData.taxExempt),
+    reverse_charge: Boolean(customerData.reverseCharge),
+
+    // Payment Mode
+    payment_mode: paymentMode,
+    immediately_through:
+      paymentMode === "Cash" ? customerData.immediatelyThrough || null : null,
+
+    currencies: currencies.length
+      ? currencies
+      : baseCurrency
+        ? [baseCurrency]
+        : [],
     base_currency: baseCurrency,
     exchange_rates: customerData.exchangeRates || {},
     opening_balance: Number(customerData.openingBalance) || 0,

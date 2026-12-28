@@ -6,20 +6,37 @@ import apiClient from "../../../../utils/apiClient";
 
 // Map internal camelCase → backend snake_case body (used by create & update)
 const buildItemPayload = (itemData) => {
+  const isService = String(itemData.type || "").toLowerCase() === "service";
+
   return {
     name: itemData.name?.trim() || null,
     type: itemData.type || "Goods",
-    usage_unit: itemData.usageUnit || itemData.usage_unit || null,
+    // Bypass usage_unit when the item is a Service
+    usage_unit: isService
+      ? null
+      : itemData.usageUnit || itemData.usage_unit || null,
 
     selling_price: Number(itemData.rate ?? itemData.selling_price) || 0,
     selling_currency:
-      itemData.sellingCurrency || itemData.selling_currency || "INR",
+      itemData.sellingCurrency || itemData.selling_currency || "AED",
+    selling_tax_rate: Number(
+      itemData.selling_tax_rate ?? itemData.sellingTaxRate ?? 0,
+    ),
+    selling_tax_type:
+      itemData.selling_tax_type || itemData.sellingTaxType || "Exclusive",
+    selling_tax_amount: Number(itemData.selling_tax_amount) || 0,
+    selling_net_amount: Number(itemData.selling_net_amount) || 0,
     sales_account: itemData.salesAccount || itemData.sales_account || null,
     sales_description:
       itemData.description || itemData.sales_description || null,
 
     cost_price: Number(itemData.purchaseRate ?? itemData.cost_price) || 0,
-    cost_currency: itemData.costCurrency || itemData.cost_currency || "INR",
+    cost_currency: itemData.costCurrency || itemData.cost_currency || "AED",
+    cost_tax_rate: Number(itemData.cost_tax_rate ?? itemData.costTaxRate ?? 0),
+    cost_tax_type:
+      itemData.cost_tax_type || itemData.costTaxType || "Exclusive",
+    cost_tax_amount: Number(itemData.cost_tax_amount) || 0,
+    cost_net_amount: Number(itemData.cost_net_amount) || 0,
     purchase_account:
       itemData.purchaseAccount || itemData.purchase_account || null,
     preferred_vendor_id:
@@ -36,27 +53,39 @@ const buildItemPayload = (itemData) => {
   };
 };
 
-// Map API snake_case item → internal camelCase shape the UI expects
-// Map API snake_case item → internal camelCase shape the UI expects
 const fromBackendItem = (it) => {
   if (!it) return it;
   return {
     ...it,
     usageUnit: it.usage_unit ?? it.usageUnit ?? "",
     rate: it.selling_price ?? it.rate ?? 0,
-    sellingCurrency: it.selling_currency ?? it.sellingCurrency ?? "INR",
+    sellingCurrency: it.selling_currency ?? it.sellingCurrency ?? "AED",
+    sellingTaxRate: it.selling_tax_rate ?? it.sellingTaxRate ?? it.tax_rate ?? 0,
+    sellingTaxType:
+      it.selling_tax_type ?? it.sellingTaxType ?? it.tax_type ?? "Exclusive",
+    sellingTaxAmount:
+      it.selling_tax_amount ?? it.sellingTaxAmount ?? it.tax_amount ?? 0,
+    sellingNetAmount: it.selling_net_amount ?? it.sellingNetAmount ?? 0,
+
     purchaseRate: it.cost_price ?? it.purchaseRate ?? 0,
-    costCurrency: it.cost_currency ?? it.costCurrency ?? "INR",
+    costCurrency: it.cost_currency ?? it.costCurrency ?? "AED",
+    costTaxRate: it.cost_tax_rate ?? it.costTaxRate ?? it.tax_rate ?? 0,
+    costTaxType:
+      it.cost_tax_type ?? it.costTaxType ?? it.tax_type ?? "Exclusive",
+    costTaxAmount: it.cost_tax_amount ?? it.costTaxAmount ?? 0,
+    costNetAmount: it.cost_net_amount ?? it.costNetAmount ?? 0,
+
     description: it.sales_description ?? it.description ?? "",
     purchaseDescription:
       it.purchase_description ?? it.purchaseDescription ?? "",
     salesAccount: it.sales_account ?? it.salesAccount ?? "",
     purchaseAccount: it.purchase_account ?? it.purchaseAccount ?? "",
     preferredVendorId: it.preferred_vendor_id ?? it.preferredVendorId ?? null,
-    
-    // FIX: Add preferredVendorName mapping
-    preferredVendorName: it.preferred_vendor_name ?? it.preferredVendorName ?? it.preferred_vendor?.name ?? "",
-    
+    preferredVendorName:
+      it.preferred_vendor_name ??
+      it.preferredVendorName ??
+      it.preferred_vendor?.name ??
+      "",
     preferredVendor: it.preferred_vendor?.name ?? it.preferredVendor ?? "",
     createdAt: it.created_at ?? it.createdAt ?? null,
     updatedAt: it.updated_at ?? it.updatedAt ?? null,

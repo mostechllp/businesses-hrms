@@ -137,6 +137,26 @@ const getVal = (obj, camel, snake) => {
   return obj[camel] !== undefined ? obj[camel] : obj[snake];
 };
 
+const getCustomerAddress = (customer, kind) => {
+  if (!customer) return null;
+  const nested = customer[`${kind}Address`] ?? customer[`${kind}_address`];
+  if (nested && typeof nested === "object") return nested;
+
+  const prefix = `${kind}_`;
+  const flat = {
+    attention: customer[`${prefix}attention`],
+    country: customer[`${prefix}country`],
+    street1: customer[`${prefix}street1`],
+    street2: customer[`${prefix}street2`],
+    city: customer[`${prefix}city`],
+    state: customer[`${prefix}state`],
+    pinCode: customer[`${prefix}pin_code`],
+    phone: customer[`${prefix}phone`],
+    fax: customer[`${prefix}fax`],
+  };
+  return Object.values(flat).some((v) => v) ? flat : null;
+};
+
 const formatDate = (dateStr) => {
   if (!dateStr) return "";
   return new Date(dateStr).toLocaleDateString("en-GB", {
@@ -224,16 +244,13 @@ const CustomersPage = () => {
 
   const { user } = useSelector((s) => s.auth);
 
-  const {
-  defaultCurrency,
-  currencies: currencyOptions,
-} = useDefaultCurrency(
-  formOptions?.currencies || [],
-  [
-    selectedCustomer?.baseCurrency ?? selectedCustomer?.base_currency,
-    ...customers.map((c) => c.baseCurrency ?? c.base_currency),
-  ],
-);
+  const { defaultCurrency, currencies: currencyOptions } = useDefaultCurrency(
+    formOptions?.currencies || [],
+    [
+      selectedCustomer?.baseCurrency ?? selectedCustomer?.base_currency,
+      ...customers.map((c) => c.baseCurrency ?? c.base_currency),
+    ],
+  );
 
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -463,16 +480,16 @@ const CustomersPage = () => {
 
   const totalCustomers = pagination?.total ?? customers.length;
 
- const availableCurrencies = currencyOptions
-  .map((c) => c.value)
-  .filter(Boolean);
+  const availableCurrencies = currencyOptions
+    .map((c) => c.value)
+    .filter(Boolean);
 
   const hasActiveFilters =
     filters.hasCompany !== "all" ||
     filters.portalAccess !== "all" ||
     filters.currency !== "all";
 
- const defaultSymbol = getCurrencySymbol(defaultCurrency);
+  const defaultSymbol = getCurrencySymbol(defaultCurrency);
   const totalBalance = customers.reduce(
     (s, c) => s + (c.openingBalance || c.opening_balance || 0),
     0,
@@ -1202,145 +1219,41 @@ const CustomersPage = () => {
                         </div>
 
                         <div className="space-y-4 text-sm text-gray-700 dark:text-gray-300">
-                          <div>
-                            <p className="text-xs font-semibold text-gray-500 mb-1">
-                              Billing Address
-                            </p>
-                            {getVal(
+                          {["billing", "shipping"].map((kind) => {
+                            const addr = getCustomerAddress(
                               selectedCustomer,
-                              "billingAddress",
-                              "billing_address",
-                            ) ? (
-                              <div className="leading-relaxed">
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "billingAddress",
-                                      "billing_address",
-                                    )?.attention
-                                  }
+                              kind,
+                            );
+                            const label =
+                              kind === "billing"
+                                ? "Billing Address"
+                                : "Shipping Address";
+                            return (
+                              <div key={kind}>
+                                <p className="text-xs font-semibold text-gray-500 mb-1">
+                                  {label}
                                 </p>
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "billingAddress",
-                                      "billing_address",
-                                    )?.street1
-                                  }
-                                </p>
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "billingAddress",
-                                      "billing_address",
-                                    )?.street2
-                                  }
-                                </p>
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "billingAddress",
-                                      "billing_address",
-                                    )?.city
-                                  }{" "}
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "billingAddress",
-                                      "billing_address",
-                                    )?.state
-                                  }
-                                </p>
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "billingAddress",
-                                      "billing_address",
-                                    )?.country
-                                  }
-                                </p>
+                                {addr ? (
+                                  <div className="leading-relaxed">
+                                    {addr.attention && <p>{addr.attention}</p>}
+                                    {addr.street1 && <p>{addr.street1}</p>}
+                                    {addr.street2 && <p>{addr.street2}</p>}
+                                    {(addr.city || addr.state) && (
+                                      <p>
+                                        {addr.city} {addr.state}
+                                      </p>
+                                    )}
+                                    {addr.country && <p>{addr.country}</p>}
+                                    {addr.pinCode && <p>{addr.pinCode}</p>}
+                                  </div>
+                                ) : (
+                                  <p className="text-gray-400">
+                                    No {kind} address
+                                  </p>
+                                )}
                               </div>
-                            ) : (
-                              <p className="text-gray-400">
-                                No billing address
-                              </p>
-                            )}
-                          </div>
-
-                          <div>
-                            <p className="text-xs font-semibold text-gray-500 mb-1">
-                              Shipping Address
-                            </p>
-                            {getVal(
-                              selectedCustomer,
-                              "shippingAddress",
-                              "shipping_address",
-                            ) ? (
-                              <div className="leading-relaxed">
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "shippingAddress",
-                                      "shipping_address",
-                                    )?.attention
-                                  }
-                                </p>
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "shippingAddress",
-                                      "shipping_address",
-                                    )?.street1
-                                  }
-                                </p>
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "shippingAddress",
-                                      "shipping_address",
-                                    )?.street2
-                                  }
-                                </p>
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "shippingAddress",
-                                      "shipping_address",
-                                    )?.city
-                                  }{" "}
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "shippingAddress",
-                                      "shipping_address",
-                                    )?.state
-                                  }
-                                </p>
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "shippingAddress",
-                                      "shipping_address",
-                                    )?.country
-                                  }
-                                </p>
-                              </div>
-                            ) : (
-                              <p className="text-gray-400">
-                                No shipping address
-                              </p>
-                            )}
-                          </div>
+                            );
+                          })}
                         </div>
                       </div>
 

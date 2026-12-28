@@ -15,7 +15,6 @@ const SettingsLayout = ({ children, showSidebar = false }) => {
   // Base path is everything up to the last segment
   const basePath = useMemo(() => {
     const parts = location.pathname.split("/").filter(Boolean);
-    // Remove trailing slug if present
     if (showSidebar) parts.pop();
     return "/" + parts.join("/");
   }, [location.pathname, showSidebar]);
@@ -64,14 +63,17 @@ const SettingsLayout = ({ children, showSidebar = false }) => {
   }, [query]);
 
   return (
-    <div className="flex h-full min-h-screen bg-[#f7f8fa]">
+    // Fixed-height shell — the page itself does NOT scroll
+    <div className="flex h-screen overflow-hidden bg-[#f7f8fa]">
       {/* LEFT SIDEBAR — only when showSidebar is true */}
       {showSidebar && (
-        <aside className="hidden lg:flex w-64 flex-shrink-0 flex-col border-r border-gray-200 bg-white">
-          <div className="px-4 pt-4 pb-2 text-[11px] font-semibold tracking-wide text-gray-400">
+        <aside className="hidden lg:flex h-full w-64 flex-shrink-0 flex-col border-r border-gray-200 bg-white">
+          <div className="flex-shrink-0 px-4 pt-4 pb-2 text-[11px] font-semibold tracking-wide text-gray-400">
             ALL SETTINGS
           </div>
-          <nav className="flex-1 overflow-y-auto px-2 pb-6 space-y-0.5">
+
+          {/* Independently scrollable sidebar nav */}
+          <nav className="flex-1 min-h-0 overflow-y-auto px-2 pb-6 space-y-0.5 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent">
             {filtered.map((section) => (
               <div key={section.id} className="mt-3">
                 <p className="px-2 py-1 text-[10px] font-semibold tracking-wider text-gray-400">
@@ -122,10 +124,10 @@ const SettingsLayout = ({ children, showSidebar = false }) => {
         </aside>
       )}
 
-      {/* RIGHT PANE */}
-      <div className="flex flex-1 flex-col min-w-0">
-        {/* HEADER */}
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-gray-200 bg-white px-5 py-3">
+      {/* RIGHT PANE — flex column, fills remaining height */}
+      <div className="flex h-full min-h-0 flex-1 flex-col min-w-0">
+        {/* HEADER — stays fixed */}
+        <div className="flex-shrink-0 sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-gray-200 bg-white px-5 py-3">
           <div className="flex items-center gap-3">
             {showSidebar && (
               <button
@@ -162,14 +164,16 @@ const SettingsLayout = ({ children, showSidebar = false }) => {
             onClick={() =>
               navigate(isAdmin ? "/admin/dashboard" : "/employee/dashboard")
             }
-            className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50"
+            className="flex-shrink-0 flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50"
           >
             Close Settings <span className="text-red-500">×</span>
           </button>
         </div>
 
-        {/* CONTENT */}
-        <div className="flex-1 overflow-y-auto p-5 md:p-7">{children}</div>
+        {/* CONTENT — independently scrollable */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-5 md:p-7 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent">
+          {children}
+        </div>
       </div>
     </div>
   );

@@ -7,8 +7,7 @@ const BASE = "/accounts/projects";
 
 const apiError = (err, fallback) => {
   const data = err.response?.data;
-  const firstFieldError =
-    data?.errors && Object.values(data.errors).flat()[0];
+  const firstFieldError = data?.errors && Object.values(data.errors).flat()[0];
   return firstFieldError || data?.message || err.message || fallback;
 };
 
@@ -47,12 +46,21 @@ const fromBackendProject = (p) => {
       "",
     billingMethod: p.billing_method ?? p.billingMethod ?? "",
     ratePerHour: Number(p.rate_per_hour ?? p.ratePerHour ?? 0),
-    currency: p.currency ?? "INR",
+    currency: p.currency ?? null,
     description: p.description ?? "",
     budget: {
-      costBudget: Number(p.cost_budget ?? p.budget?.cost_budget ?? p.budget?.costBudget ?? 0),
-      revenueBudget: Number(p.revenue_budget ?? p.budget?.revenue_budget ?? p.budget?.revenueBudget ?? 0),
-      hoursBudget: Number(p.hours_budget ?? p.budget?.hours_budget ?? p.budget?.hoursBudget ?? 0),
+      costBudget: Number(
+        p.cost_budget ?? p.budget?.cost_budget ?? p.budget?.costBudget ?? 0,
+      ),
+      revenueBudget: Number(
+        p.revenue_budget ??
+          p.budget?.revenue_budget ??
+          p.budget?.revenueBudget ??
+          0,
+      ),
+      hoursBudget: Number(
+        p.hours_budget ?? p.budget?.hours_budget ?? p.budget?.hoursBudget ?? 0,
+      ),
     },
     users: (p.users ?? []).map((u, idx) => ({
       id: u.id ?? u.user_id ?? `u-${idx}`,
@@ -74,13 +82,27 @@ const fromBackendProject = (p) => {
     timeLogs: (p.time_logs ?? p.timeLogs ?? []).map(fromBackendTimeLog),
     watchlist: Boolean(p.watchlist ?? p.is_watchlist ?? false),
     stats: {
-      loggedHours: stats.logged_hours ?? stats.loggedHours ?? p.logged_hours ?? "00:00",
-      billableHours: stats.billable_hours ?? stats.billableHours ?? p.billable_hours ?? "00:00",
-      billedHours: stats.billed_hours ?? stats.billedHours ?? p.billed_hours ?? "00:00",
-      unbilledHours: stats.unbilled_hours ?? stats.unbilledHours ?? p.unbilled_hours ?? "00:00",
-      unbilledAmount: Number(stats.unbilled_amount ?? stats.unbilledAmount ?? p.unbilled_amount ?? 0),
+      loggedHours:
+        stats.logged_hours ?? stats.loggedHours ?? p.logged_hours ?? "00:00",
+      billableHours:
+        stats.billable_hours ??
+        stats.billableHours ??
+        p.billable_hours ??
+        "00:00",
+      billedHours:
+        stats.billed_hours ?? stats.billedHours ?? p.billed_hours ?? "00:00",
+      unbilledHours:
+        stats.unbilled_hours ??
+        stats.unbilledHours ??
+        p.unbilled_hours ??
+        "00:00",
+      unbilledAmount: Number(
+        stats.unbilled_amount ?? stats.unbilledAmount ?? p.unbilled_amount ?? 0,
+      ),
       loggedAmount: Number(stats.logged_amount ?? stats.loggedAmount ?? 0),
-      billableAmount: Number(stats.billable_amount ?? stats.billableAmount ?? 0),
+      billableAmount: Number(
+        stats.billable_amount ?? stats.billableAmount ?? 0,
+      ),
       billedAmount: Number(stats.billed_amount ?? stats.billedAmount ?? 0),
     },
     transactions: p.transactions ?? {
@@ -105,11 +127,20 @@ const toBackendPayload = (d) => ({
   customer_name: d.customerName || null,
   billing_method: d.billingMethod,
   rate_per_hour: Number(d.ratePerHour) || 0,
-  currency: d.currency || "INR",
+  currency: d.currency || null,
   description: d.description || null,
-  cost_budget: d.budget?.costBudget !== "" && d.budget?.costBudget !== undefined ? Number(d.budget.costBudget) : null,
-  revenue_budget: d.budget?.revenueBudget !== "" && d.budget?.revenueBudget !== undefined ? Number(d.budget.revenueBudget) : null,
-  hours_budget: d.budget?.hoursBudget !== "" && d.budget?.hoursBudget !== undefined ? Number(d.budget.hoursBudget) : null,
+  cost_budget:
+    d.budget?.costBudget !== "" && d.budget?.costBudget !== undefined
+      ? Number(d.budget.costBudget)
+      : null,
+  revenue_budget:
+    d.budget?.revenueBudget !== "" && d.budget?.revenueBudget !== undefined
+      ? Number(d.budget.revenueBudget)
+      : null,
+  hours_budget:
+    d.budget?.hoursBudget !== "" && d.budget?.hoursBudget !== undefined
+      ? Number(d.budget.hoursBudget)
+      : null,
   watchlist: Boolean(d.watchlist),
   users: (d.users || [])
     .filter((u) => u.userId || u.id || u.email)
@@ -138,7 +169,9 @@ export const fetchProjects = createAsyncThunk(
     try {
       const { data } = await apiClient.get(BASE, { params });
       const paginator = data?.data ?? data;
-      const list = Array.isArray(paginator) ? paginator : paginator?.data ?? [];
+      const list = Array.isArray(paginator)
+        ? paginator
+        : (paginator?.data ?? []);
       return {
         list: list.map(fromBackendProject),
         meta: {
@@ -151,7 +184,7 @@ export const fetchProjects = createAsyncThunk(
     } catch (err) {
       return rejectWithValue(apiError(err, "Failed to fetch projects"));
     }
-  }
+  },
 );
 
 export const fetchProjectById = createAsyncThunk(
@@ -163,7 +196,7 @@ export const fetchProjectById = createAsyncThunk(
     } catch (err) {
       return rejectWithValue(apiError(err, "Failed to fetch project"));
     }
-  }
+  },
 );
 
 export const fetchProjectFormOptions = createAsyncThunk(
@@ -177,7 +210,7 @@ export const fetchProjectFormOptions = createAsyncThunk(
           value: c.id ?? c.value,
           label: c.display_name ?? c.company_name ?? c.name ?? c.label ?? "",
           email: c.email ?? "",
-          currency: c.base_currency ?? c.currency ?? "INR",
+          currency: c.base_currency ?? c.currency ?? null,
         })),
         users: (p.users || p.staff || p.employees || []).map((u) => ({
           value: u.id ?? u.user_id ?? u.value,
@@ -193,14 +226,16 @@ export const fetchProjectFormOptions = createAsyncThunk(
             "Hourly Rate Per Staff",
           ]
         ).map((m) => (typeof m === "string" ? { value: m, label: m } : m)),
-        currencies: (p.currencies || ["INR"]).map((c) =>
-          typeof c === "string" ? { value: c, label: c } : c
+        currencies: (p.currencies || []).map((c) =>
+          typeof c === "string" ? { value: c, label: c } : c,
         ),
       };
     } catch (err) {
-      return rejectWithValue(apiError(err, "Failed to fetch project form options"));
+      return rejectWithValue(
+        apiError(err, "Failed to fetch project form options"),
+      );
     }
-  }
+  },
 );
 
 export const addProject = createAsyncThunk(
@@ -212,19 +247,22 @@ export const addProject = createAsyncThunk(
     } catch (err) {
       return rejectWithValue(apiError(err, "Failed to create project"));
     }
-  }
+  },
 );
 
 export const updateProject = createAsyncThunk(
   "projects/updateProject",
   async ({ id, ...formData }, { rejectWithValue }) => {
     try {
-      const { data } = await apiClient.put(`${BASE}/${id}`, toBackendPayload(formData));
+      const { data } = await apiClient.put(
+        `${BASE}/${id}`,
+        toBackendPayload(formData),
+      );
       return fromBackendProject(data?.data ?? data);
     } catch (err) {
       return rejectWithValue(apiError(err, "Failed to update project"));
     }
-  }
+  },
 );
 
 export const deleteProject = createAsyncThunk(
@@ -236,7 +274,7 @@ export const deleteProject = createAsyncThunk(
     } catch (err) {
       return rejectWithValue(apiError(err, "Failed to delete project"));
     }
-  }
+  },
 );
 
 export const exportProjects = createAsyncThunk(
@@ -245,7 +283,8 @@ export const exportProjects = createAsyncThunk(
     try {
       let endpoint = `${BASE}/export`;
       if (format === "pdf") endpoint = `${BASE}/export/pdf`;
-      else if (format === "xlsx" || format === "excel") endpoint = `${BASE}/export/excel`;
+      else if (format === "xlsx" || format === "excel")
+        endpoint = `${BASE}/export/excel`;
 
       const { data } = await apiClient.get(endpoint, {
         params: { ...params, format },
@@ -255,7 +294,7 @@ export const exportProjects = createAsyncThunk(
     } catch (err) {
       return rejectWithValue(apiError(err, "Failed to export projects"));
     }
-  }
+  },
 );
 
 export const fetchProjectPreferences = createAsyncThunk(
@@ -267,7 +306,7 @@ export const fetchProjectPreferences = createAsyncThunk(
     } catch (err) {
       return rejectWithValue(apiError(err, "Failed to fetch preferences"));
     }
-  }
+  },
 );
 
 export const updateProjectPreferences = createAsyncThunk(
@@ -279,7 +318,7 @@ export const updateProjectPreferences = createAsyncThunk(
     } catch (err) {
       return rejectWithValue(apiError(err, "Failed to update preferences"));
     }
-  }
+  },
 );
 
 export const fetchActiveTimer = createAsyncThunk(
@@ -288,11 +327,13 @@ export const fetchActiveTimer = createAsyncThunk(
     try {
       const { data } = await apiClient.get(`${BASE}/timer/active`);
       const timer = data?.data ?? data;
-      return timer && (timer.id || timer.started_at || timer.project_id) ? timer : null;
+      return timer && (timer.id || timer.started_at || timer.project_id)
+        ? timer
+        : null;
     } catch (err) {
       return rejectWithValue(apiError(err, "Failed to fetch active timer"));
     }
-  }
+  },
 );
 
 export const startProjectTimer = createAsyncThunk(
@@ -304,7 +345,7 @@ export const startProjectTimer = createAsyncThunk(
     } catch (err) {
       return rejectWithValue(apiError(err, "Failed to start timer"));
     }
-  }
+  },
 );
 
 export const stopProjectTimer = createAsyncThunk(
@@ -316,7 +357,7 @@ export const stopProjectTimer = createAsyncThunk(
     } catch (err) {
       return rejectWithValue(apiError(err, "Failed to stop timer"));
     }
-  }
+  },
 );
 
 export const discardProjectTimer = createAsyncThunk(
@@ -328,14 +369,17 @@ export const discardProjectTimer = createAsyncThunk(
     } catch (err) {
       return rejectWithValue(apiError(err, "Failed to discard timer"));
     }
-  }
+  },
 );
 
 export const storeProjectTimeLog = createAsyncThunk(
   "projects/storeTimeLog",
   async ({ projectId, ...payload }, { rejectWithValue }) => {
     try {
-      const { data } = await apiClient.post(`${BASE}/${projectId}/time-logs`, payload);
+      const { data } = await apiClient.post(
+        `${BASE}/${projectId}/time-logs`,
+        payload,
+      );
       return {
         projectId,
         timeLog: fromBackendTimeLog(data?.data ?? data),
@@ -343,7 +387,7 @@ export const storeProjectTimeLog = createAsyncThunk(
     } catch (err) {
       return rejectWithValue(apiError(err, "Failed to log time"));
     }
-  }
+  },
 );
 
 export const deleteProjectTimeLog = createAsyncThunk(
@@ -355,7 +399,7 @@ export const deleteProjectTimeLog = createAsyncThunk(
     } catch (err) {
       return rejectWithValue(apiError(err, "Failed to delete time log"));
     }
-  }
+  },
 );
 
 /* ---------- slice ---------- */
@@ -385,13 +429,20 @@ const projectsSlice = createSlice({
   name: "projects",
   initialState,
   reducers: {
-    clearProjectError: (s) => { s.error = null; },
-    clearSelectedProject: (s) => { s.selectedProject = null; },
+    clearProjectError: (s) => {
+      s.error = null;
+    },
+    clearSelectedProject: (s) => {
+      s.selectedProject = null;
+    },
   },
   extraReducers: (builder) => {
     builder
       /* fetch list */
-      .addCase(fetchProjects.pending, (s) => { s.loading = true; s.error = null; })
+      .addCase(fetchProjects.pending, (s) => {
+        s.loading = true;
+        s.error = null;
+      })
       .addCase(fetchProjects.fulfilled, (s, a) => {
         s.loading = false;
         s.projects = a.payload.list;
@@ -408,7 +459,10 @@ const projectsSlice = createSlice({
       })
 
       /* fetch one */
-      .addCase(fetchProjectById.pending, (s) => { s.loading = true; s.error = null; })
+      .addCase(fetchProjectById.pending, (s) => {
+        s.loading = true;
+        s.error = null;
+      })
       .addCase(fetchProjectById.fulfilled, (s, a) => {
         s.loading = false;
         s.selectedProject = a.payload;
@@ -419,7 +473,9 @@ const projectsSlice = createSlice({
       })
 
       /* form options */
-      .addCase(fetchProjectFormOptions.pending, (s) => { s.optionsLoading = true; })
+      .addCase(fetchProjectFormOptions.pending, (s) => {
+        s.optionsLoading = true;
+      })
       .addCase(fetchProjectFormOptions.fulfilled, (s, a) => {
         s.optionsLoading = false;
         s.formOptions = { ...a.payload, loaded: true };
@@ -430,7 +486,10 @@ const projectsSlice = createSlice({
       })
 
       /* create */
-      .addCase(addProject.pending, (s) => { s.submitting = true; s.error = null; })
+      .addCase(addProject.pending, (s) => {
+        s.submitting = true;
+        s.error = null;
+      })
       .addCase(addProject.fulfilled, (s, a) => {
         s.submitting = false;
         s.projects.unshift(a.payload);
@@ -442,12 +501,16 @@ const projectsSlice = createSlice({
       })
 
       /* update */
-      .addCase(updateProject.pending, (s) => { s.submitting = true; s.error = null; })
+      .addCase(updateProject.pending, (s) => {
+        s.submitting = true;
+        s.error = null;
+      })
       .addCase(updateProject.fulfilled, (s, a) => {
         s.submitting = false;
         const idx = s.projects.findIndex((p) => p.id === a.payload.id);
         if (idx !== -1) s.projects[idx] = a.payload;
-        if (s.selectedProject?.id === a.payload.id) s.selectedProject = a.payload;
+        if (s.selectedProject?.id === a.payload.id)
+          s.selectedProject = a.payload;
       })
       .addCase(updateProject.rejected, (s, a) => {
         s.submitting = false;
@@ -455,7 +518,10 @@ const projectsSlice = createSlice({
       })
 
       /* delete */
-      .addCase(deleteProject.pending, (s) => { s.submitting = true; s.error = null; })
+      .addCase(deleteProject.pending, (s) => {
+        s.submitting = true;
+        s.error = null;
+      })
       .addCase(deleteProject.fulfilled, (s, a) => {
         s.submitting = false;
         s.projects = s.projects.filter((p) => p.id !== a.payload);
@@ -468,62 +534,90 @@ const projectsSlice = createSlice({
       })
 
       /* preferences */
-      .addCase(fetchProjectPreferences.pending, (s) => { s.preferencesLoading = true; })
+      .addCase(fetchProjectPreferences.pending, (s) => {
+        s.preferencesLoading = true;
+      })
       .addCase(fetchProjectPreferences.fulfilled, (s, a) => {
         s.preferencesLoading = false;
         s.preferences = a.payload;
       })
-      .addCase(fetchProjectPreferences.rejected, (s) => { s.preferencesLoading = false; })
-      .addCase(updateProjectPreferences.pending, (s) => { s.preferencesLoading = true; })
+      .addCase(fetchProjectPreferences.rejected, (s) => {
+        s.preferencesLoading = false;
+      })
+      .addCase(updateProjectPreferences.pending, (s) => {
+        s.preferencesLoading = true;
+      })
       .addCase(updateProjectPreferences.fulfilled, (s, a) => {
         s.preferencesLoading = false;
         s.preferences = a.payload;
       })
-      .addCase(updateProjectPreferences.rejected, (s) => { s.preferencesLoading = false; })
+      .addCase(updateProjectPreferences.rejected, (s) => {
+        s.preferencesLoading = false;
+      })
 
       /* timer */
       .addCase(fetchActiveTimer.fulfilled, (s, a) => {
         s.activeTimer = a.payload;
       })
-      .addCase(startProjectTimer.pending, (s) => { s.timerLoading = true; })
+      .addCase(startProjectTimer.pending, (s) => {
+        s.timerLoading = true;
+      })
       .addCase(startProjectTimer.fulfilled, (s, a) => {
         s.timerLoading = false;
         s.activeTimer = a.payload;
       })
-      .addCase(startProjectTimer.rejected, (s) => { s.timerLoading = false; })
-      .addCase(stopProjectTimer.pending, (s) => { s.timerLoading = true; })
+      .addCase(startProjectTimer.rejected, (s) => {
+        s.timerLoading = false;
+      })
+      .addCase(stopProjectTimer.pending, (s) => {
+        s.timerLoading = true;
+      })
       .addCase(stopProjectTimer.fulfilled, (s) => {
         s.timerLoading = false;
         s.activeTimer = null;
       })
-      .addCase(stopProjectTimer.rejected, (s) => { s.timerLoading = false; })
-      .addCase(discardProjectTimer.pending, (s) => { s.timerLoading = true; })
+      .addCase(stopProjectTimer.rejected, (s) => {
+        s.timerLoading = false;
+      })
+      .addCase(discardProjectTimer.pending, (s) => {
+        s.timerLoading = true;
+      })
       .addCase(discardProjectTimer.fulfilled, (s) => {
         s.timerLoading = false;
         s.activeTimer = null;
       })
-      .addCase(discardProjectTimer.rejected, (s) => { s.timerLoading = false; })
+      .addCase(discardProjectTimer.rejected, (s) => {
+        s.timerLoading = false;
+      })
 
       /* time logs */
-      .addCase(storeProjectTimeLog.pending, (s) => { s.submitting = true; })
+      .addCase(storeProjectTimeLog.pending, (s) => {
+        s.submitting = true;
+      })
       .addCase(storeProjectTimeLog.fulfilled, (s, a) => {
         s.submitting = false;
         const { projectId, timeLog } = a.payload;
         if (s.selectedProject?.id === projectId) {
-          s.selectedProject.timeLogs = [timeLog, ...(s.selectedProject.timeLogs || [])];
+          s.selectedProject.timeLogs = [
+            timeLog,
+            ...(s.selectedProject.timeLogs || []),
+          ];
         }
       })
-      .addCase(storeProjectTimeLog.rejected, (s) => { s.submitting = false; })
+      .addCase(storeProjectTimeLog.rejected, (s) => {
+        s.submitting = false;
+      })
       .addCase(deleteProjectTimeLog.fulfilled, (s, a) => {
         const { timeLogId, projectId } = a.payload;
         if (s.selectedProject?.id === projectId) {
-          s.selectedProject.timeLogs = (s.selectedProject.timeLogs || []).filter(
-            (l) => l.id !== timeLogId
-          );
+          s.selectedProject.timeLogs = (
+            s.selectedProject.timeLogs || []
+          ).filter((l) => l.id !== timeLogId);
         }
       });
   },
 });
 
-export const { clearProjectError, clearSelectedProject } = projectsSlice.actions;
+export const { clearProjectError, clearSelectedProject } =
+  projectsSlice.actions;
 export default projectsSlice.reducer;
