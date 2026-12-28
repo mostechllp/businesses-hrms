@@ -1,5 +1,6 @@
-// src/admin/pages/accounts/VendorForm.jsx
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { COUNTRIES } from "../../../utils/currency";
+import { useDefaultCurrency } from "../../../hooks/useDefaultCurrency";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -74,6 +75,7 @@ const DEFAULT_COUNTRIES = [
 
 /* ---------- country name → ISO code ---------- */
 const COUNTRY_NAME_TO_CODE = {
+  ...Object.fromEntries(COUNTRIES.map((c) => [c.name, c.code])),
   India: "IN",
   "United Arab Emirates": "AE",
   "United States": "US",
@@ -88,6 +90,12 @@ const COUNTRY_NAME_TO_CODE = {
   Singapore: "SG",
 };
 
+const resolveCountryCode = (country) => {
+  if (!country) return "";
+  if (COUNTRY_NAME_TO_CODE[country]) return COUNTRY_NAME_TO_CODE[country];
+  if (country.length === 2) return country.toUpperCase();
+  return "";
+};
 const getReturnTarget = (location) => location.state?.returnTo || null;
 
 const getCountryConfig = (countryCode) => {
@@ -119,13 +127,6 @@ const getCountryConfig = (countryCode) => {
     default:
       return { dialCode: "+1", taxLabel: "Tax ID", phoneLength: [10] };
   }
-};
-
-const resolveCountryCode = (country) => {
-  if (!country) return "IN";
-  if (COUNTRY_NAME_TO_CODE[country]) return COUNTRY_NAME_TO_CODE[country];
-  if (country.length === 2) return country.toUpperCase();
-  return "IN";
 };
 
 const maxPhoneDigits = (config) =>
@@ -240,11 +241,11 @@ const PhoneInput = ({
 
 /* ---------- helpers ---------- */
 
-const toFormState = (v) => {
+const toFormState = (v, defaults = {}) => {
   let salutation = v?.salutation ?? "";
   let firstName = v?.firstName ?? v?.first_name ?? "";
   let lastName = v?.lastName ?? v?.last_name ?? "";
-  const country = v?.country ?? "India";
+  const country = v?.country ?? defaults.country ?? "";
   const { dialCode } = getCountryConfig(resolveCountryCode(country));
 
   if (!firstName && !lastName && v?.name) {
@@ -273,7 +274,9 @@ const toFormState = (v) => {
     mobile: stripDialCode(v?.mobile ?? "", dialCode),
     language: v?.language ?? "English",
     gstinPan: v?.gstinPan ?? v?.gstin_pan ?? v?.pan ?? "",
-    currency: (v?.currency ?? "INR").split("-")[0].trim(),
+    currency: String(v?.currency ?? defaults.currency ?? "") // was "INR"
+      .split("-")[0]
+      .trim(),
     openingBalance: v?.openingBalance ?? v?.opening_balance ?? 0,
     paymentTerms: v?.paymentTerms ?? v?.payment_terms ?? "Due on Receipt",
     status: v?.status ?? "active",
@@ -310,8 +313,43 @@ const VendorForm = ({ embedded = false, onSaved, onCancel }) => {
     ? vendorsSlice.formOptions.countries
     : DEFAULT_COUNTRIES;
 
-  const [formData, setFormData] = useState(() => toFormState(null));
-  const [hydrated, setHydrated] = useState(false);
+  const regional = useSelector((s) => s.settings?.regional);
+  const regionalMeta = useSelector((s) => s.settings?.regionalMeta);
+
+  // Settings currency first, then the form's own list, then the vendor's own currency
+  const { currencies: currencyOptions, defaultCurrency } = useDefaultCurrency(
+    CURRENCIES,
+    [
+      String(selectedVendor?.currency ?? "")
+        .split("-")[0]
+        .trim(),
+    ],
+  );
+
+  // Settings stores a country CODE; this form's options may be names or codes
+  const defaultCountry = useMemo(() => {
+    const code = regional?.country;
+    const name =
+      regionalMeta?.countries?.find((c) => c.code === code)?.name ||
+      COUNTRIES.find((c) => c.code === code)?.name;
+
+    const hit = countryOptions.find((o) => {
+      const v = typeof o === "string" ? o : o.value;
+      const l = typeof o === "string" ? o : o.label;
+      return v === code || v === name || l === name;
+    });
+
+    if (hit) return typeof hit === "string" ? hit : hit.value;
+    return name || code || "";
+  }, [regional?.country, regionalMeta, countryOptions]);
+
+  const countryTouched = useRef(false);
+  const currencyTouched = useRef(false);
+
+  const [formData, setFormData] = useState(() =>
+  toFormState(null, { country: defaultCountry, currency: defaultCurrency }),
+);
+const [hydrated, setHydrated] = useState(false); 
 
   const countryConfig = useMemo(
     () => getCountryConfig(resolveCountryCode(formData.country)),
@@ -326,11 +364,15 @@ const VendorForm = ({ embedded = false, onSaved, onCancel }) => {
 
   useEffect(() => {
     setHydrated(false);
-    setFormData(toFormState(null));
+    countryTouched.current = false;
+    currencyTouched.current = false;
+    setFormData(
+      toFormState(null, { country: defaultCountry, currency: defaultCurrency }),
+    );
     dispatch(clearSelectedVendor());
     dispatch(clearError());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, dispatch]);
-
   useEffect(() => {
     if (isEdit && String(selectedVendor?.id) !== String(id)) {
       dispatch(fetchVendorById(id));
@@ -344,7 +386,12 @@ const VendorForm = ({ embedded = false, onSaved, onCancel }) => {
       String(selectedVendor.id) === String(id) &&
       !hydrated
     ) {
-      setFormData(toFormState(selectedVendor));
+      setFormData(
+        toFormState(selectedVendor, {
+          country: defaultCountry,
+          currency: defaultCurrency,
+        }),
+      );
       setHydrated(true);
     }
   }, [isEdit, selectedVendor, id, hydrated]);
@@ -355,6 +402,21 @@ const VendorForm = ({ embedded = false, onSaved, onCancel }) => {
       dispatch(clearError());
     };
   }, [dispatch]);
+
+  useEffect(() => {
+    if (isEdit) return;
+    setFormData((prev) => ({
+      ...prev,
+      country:
+        !countryTouched.current && defaultCountry
+          ? defaultCountry
+          : prev.country,
+      currency:
+        !currencyTouched.current && defaultCurrency
+          ? defaultCurrency
+          : prev.currency,
+    }));
+  }, [isEdit, defaultCountry, defaultCurrency]);
 
   // Auto-sync display name (only when the user edits name fields)
   useEffect(() => {
@@ -610,7 +672,10 @@ const VendorForm = ({ embedded = false, onSaved, onCancel }) => {
               <Field label="Country" required>
                 <SearchableSelect
                   value={formData.country}
-                  onChange={(v) => setField("country", v)}
+                  onChange={(v) => {
+                    countryTouched.current = true;
+                    setField("country", v);
+                  }}
                   options={countryOptions}
                   placeholder="Select country"
                   clearable={false}
@@ -671,9 +736,12 @@ const VendorForm = ({ embedded = false, onSaved, onCancel }) => {
                 <select
                   className={inputCls}
                   value={formData.currency}
-                  onChange={(e) => setField("currency", e.target.value)}
+                  onChange={(e) => {
+                    currencyTouched.current = true;
+                    setField("currency", e.target.value);
+                  }}
                 >
-                  {CURRENCIES.map((c) => (
+                  {currencyOptions.map((c) => (
                     <option key={c.value} value={c.value}>
                       {c.label}
                     </option>
@@ -694,7 +762,7 @@ const VendorForm = ({ embedded = false, onSaved, onCancel }) => {
               <Field label="Opening balance">
                 <div className="flex">
                   <span className="inline-flex items-center px-3 text-xs font-medium text-gray-500 bg-gray-50 dark:bg-gray-700/50 border border-r-0 border-gray-200 dark:border-gray-700 rounded-l-lg">
-                    INR
+                    {formData.currency}
                   </span>
                   <input
                     type="number"

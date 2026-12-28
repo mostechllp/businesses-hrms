@@ -19,13 +19,33 @@ import {
   clearError,
 } from "../../store/slices/accounts/purchaseOrdersSlice";
 import {
-  Plus, ArrowUpDown, Download, Upload,
+  Plus,
+  ArrowUpDown,
+  Download,
+  Upload,
   Search,
-  Eye, Edit2, Trash2, X, CheckCircle2,
-  Mail, Share2, Printer, Sparkles, Package,
-  FileText, PenSquare, Send, Box,
-  Columns, Loader2, Receipt, Copy, ExternalLink, RefreshCw, Check,
-  Paperclip
+  Eye,
+  Edit2,
+  Trash2,
+  X,
+  CheckCircle2,
+  Mail,
+  Share2,
+  Printer,
+  Sparkles,
+  Package,
+  FileText,
+  PenSquare,
+  Send,
+  Box,
+  Columns,
+  Loader2,
+  Receipt,
+  Copy,
+  ExternalLink,
+  RefreshCw,
+  Check,
+  Paperclip,
 } from "lucide-react";
 import ConfirmModal from "../../components/common/ConfirmModal";
 import CustomizeColumnsModal from "../../../components/common/CustomizeColumnsModal";
@@ -68,22 +88,12 @@ const formatFileSize = (bytes) => {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-const handleDownloadAttachment = async (url, filename) => {
-  if (!url) return;
-  try {
-    const response = await fetch(url);
-    const blob = await response.blob();
-    const blobUrl = window.URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = blobUrl;
-    a.download = filename || "attachment";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.URL.revokeObjectURL(blobUrl);
-  } catch (err) {
-    window.open(url, "_blank");
-  }
+// Format amount using the currency from API (e.g. "AED 44.00")
+const formatMoney = (value, currency) => {
+  const n = Number(value);
+  const safe = Number.isFinite(n) ? n : 0;
+  const code = (currency || "AED").toUpperCase();
+  return `${code} ${safe.toFixed(2)}`;
 };
 
 const ALL_COLUMNS = [
@@ -112,10 +122,14 @@ const Card = ({ children, className = "" }) => (
 
 const IconAction = ({ icon: Icon, label, onClick, tone = "default" }) => {
   const tones = {
-    default: "text-gray-400 hover:text-gray-900 hover:bg-gray-100 dark:hover:text-gray-100 dark:hover:bg-gray-700",
-    danger: "text-red-500 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-900/30",
-    primary: "text-blue-500 hover:text-blue-700 hover:bg-blue-50 dark:text-blue-400 dark:hover:text-blue-300 dark:hover:bg-blue-900/30",
-    warning: "text-orange-500 hover:text-orange-700 hover:bg-orange-50 dark:text-orange-400 dark:hover:text-orange-300 dark:hover:bg-orange-900/30",
+    default:
+      "text-gray-400 hover:text-gray-900 hover:bg-gray-100 dark:hover:text-gray-100 dark:hover:bg-gray-700",
+    danger:
+      "text-red-500 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-900/30",
+    primary:
+      "text-blue-500 hover:text-blue-700 hover:bg-blue-50 dark:text-blue-400 dark:hover:text-blue-300 dark:hover:bg-blue-900/30",
+    warning:
+      "text-orange-500 hover:text-orange-700 hover:bg-orange-50 dark:text-orange-400 dark:hover:text-orange-300 dark:hover:bg-orange-900/30",
   };
   return (
     <button
@@ -131,10 +145,13 @@ const IconAction = ({ icon: Icon, label, onClick, tone = "default" }) => {
 
 const StatusPill = ({ status }) => {
   const styles = {
-    Draft:     "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300",
-    Issued:    "bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400",
-    Received:  "bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400",
-    Cancelled: "bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400",
+    Draft: "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300",
+    Issued:
+      "bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400",
+    Received:
+      "bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400",
+    Cancelled:
+      "bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400",
   };
   return (
     <span
@@ -172,7 +189,9 @@ const PurchaseOrdersPage = () => {
   const detailLoading = useSelector((s) => s.purchaseOrders.detailLoading);
   const converting = useSelector((s) => s.purchaseOrders.converting);
   const sending = useSelector((s) => s.purchaseOrders.sending);
-  const emailPreviewLoading = useSelector((s) => s.purchaseOrders.emailPreviewLoading);
+  const emailPreviewLoading = useSelector(
+    (s) => s.purchaseOrders.emailPreviewLoading,
+  );
   const sharing = useSelector((s) => s.purchaseOrders.sharing);
   const error = useSelector((s) => s.purchaseOrders.error);
 
@@ -211,7 +230,7 @@ const PurchaseOrdersPage = () => {
   // Column Customization State
   const [isColumnModalOpen, setIsColumnModalOpen] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState(
-    ALL_COLUMNS.reduce((acc, col) => ({ ...acc, [col.id]: true }), {})
+    ALL_COLUMNS.reduce((acc, col) => ({ ...acc, [col.id]: true }), {}),
   );
 
   const toggleColumn = (id) => {
@@ -239,7 +258,7 @@ const PurchaseOrdersPage = () => {
         search: searchQuery.trim() || undefined,
         status: statusFilter !== "all" ? statusFilter : undefined,
         sort: sortBy,
-      })
+      }),
     );
   }, [dispatch, searchQuery, statusFilter, sortBy]);
 
@@ -294,8 +313,10 @@ const PurchaseOrdersPage = () => {
     });
 
     result.sort((a, b) => {
-      if (sortBy === "date_desc") return new Date(b.date || 0) - new Date(a.date || 0);
-      if (sortBy === "date_asc") return new Date(a.date || 0) - new Date(b.date || 0);
+      if (sortBy === "date_desc")
+        return new Date(b.date || 0) - new Date(a.date || 0);
+      if (sortBy === "date_asc")
+        return new Date(a.date || 0) - new Date(b.date || 0);
       if (sortBy === "amount_desc") return (b.total || 0) - (a.total || 0);
       if (sortBy === "amount_asc") return (a.total || 0) - (b.total || 0);
       return 0;
@@ -321,7 +342,7 @@ const PurchaseOrdersPage = () => {
   const handleStatusChange = async (order, nextStatus) => {
     try {
       await dispatch(
-        updatePurchaseOrderStatus({ id: order.id, status: nextStatus })
+        updatePurchaseOrderStatus({ id: order.id, status: nextStatus }),
       ).unwrap();
       showToast(`Order marked as ${nextStatus}`, "success");
       loadOrders();
@@ -331,21 +352,21 @@ const PurchaseOrdersPage = () => {
   };
 
   const handleConvertToBill = async (order) => {
-  try {
-    const res = await dispatch(convertPurchaseOrderToBill(order.id)).unwrap();
-    showToast(res?.message || "Converted to bill", "success");
+    try {
+      const res = await dispatch(convertPurchaseOrderToBill(order.id)).unwrap();
+      showToast(res?.message || "Converted to bill", "success");
 
-    if (res?.billId) {
-      navigate("/admin/accounts/purchases/bills", {
-        state: { openBillId: res.billId },
-      });
-      return;
+      if (res?.billId) {
+        navigate("/admin/accounts/purchases/bills", {
+          state: { openBillId: res.billId },
+        });
+        return;
+      }
+      loadOrders();
+    } catch {
+      /* error shown in banner */
     }
-    loadOrders();
-  } catch {
-    /* error shown in banner */
-  }
-};
+  };
 
   const handleExport = async (format) => {
     const result = await dispatch(
@@ -354,7 +375,7 @@ const PurchaseOrdersPage = () => {
         status: statusFilter !== "all" ? statusFilter : undefined,
         sort: sortBy,
         format: format === "excel" ? "xlsx" : format,
-      })
+      }),
     );
 
     if (exportPurchaseOrders.fulfilled.match(result)) {
@@ -382,20 +403,18 @@ const PurchaseOrdersPage = () => {
   const handleDownloadTemplate = async (format = "csv") => {
     try {
       const res = await dispatch(
-        downloadPurchaseOrderImportTemplate(format)
+        downloadPurchaseOrderImportTemplate(format),
       ).unwrap();
       downloadBlob(res.blob, res.filename);
     } catch (err) {
       showToast(
         typeof err === "string" ? err : "Could not download the template",
-        "error"
+        "error",
       );
     }
   };
 
   const handleDeleteAttachment = async (attachmentId) => {
-    // Add logic here once backend supports attachment deletion for POs
-    // Example: await dispatch(deletePurchaseOrderAttachment({ purchaseOrderId: selectedOrder.id, attachmentId })).unwrap();
     showToast("Attachment deletion not implemented yet", "info");
   };
 
@@ -411,10 +430,12 @@ const PurchaseOrdersPage = () => {
     setIsSendModalOpen(true);
     try {
       const preview = await dispatch(
-        fetchPurchaseOrderEmailPreview(order.id)
+        fetchPurchaseOrderEmailPreview(order.id),
       ).unwrap();
       setSendForm((prev) => ({
-        to: Array.isArray(preview.to) ? preview.to[0] || "" : preview.to || prev.to,
+        to: Array.isArray(preview.to)
+          ? preview.to[0] || ""
+          : preview.to || prev.to,
         ccText: Array.isArray(preview.cc)
           ? preview.cc.join(", ")
           : preview.cc || prev.ccText,
@@ -445,7 +466,7 @@ const PurchaseOrdersPage = () => {
           message: sendForm.message,
           attachPdf: sendForm.attachPdf,
           includeShareLink: sendForm.includeShareLink,
-        })
+        }),
       ).unwrap();
       showToast(res?.message || "Purchase order sent successfully.", "success");
       setIsSendModalOpen(false);
@@ -465,7 +486,7 @@ const PurchaseOrdersPage = () => {
     setIsShareModalOpen(true);
     try {
       const res = await dispatch(
-        getOrCreatePurchaseOrderShareLink({ id: order.id, expiresInDays: 30 })
+        getOrCreatePurchaseOrderShareLink({ id: order.id, expiresInDays: 30 }),
       ).unwrap();
       const url = res.share_url || res.shareUrl || "";
       setShareData((prev) => ({
@@ -486,7 +507,7 @@ const PurchaseOrdersPage = () => {
           id: selectedOrder.id,
           regenerate: true,
           expiresInDays: shareData.expiresInDays,
-        })
+        }),
       ).unwrap();
       const url = res.share_url || res.shareUrl || "";
       setShareData((prev) => ({
@@ -525,9 +546,18 @@ const PurchaseOrdersPage = () => {
   };
 
   const total = summary?.total_count ?? summary?.total ?? orders.length;
-  const drafts = summary?.draft_count ?? summary?.draft ?? orders.filter((o) => o.status === "Draft").length;
-  const issued = summary?.issued_count ?? summary?.issued ?? orders.filter((o) => o.status === "Issued").length;
-  const received = summary?.received_count ?? summary?.received ?? orders.filter((o) => o.status === "Received").length;
+  const drafts =
+    summary?.draft_count ??
+    summary?.draft ??
+    orders.filter((o) => o.status === "Draft").length;
+  const issued =
+    summary?.issued_count ??
+    summary?.issued ??
+    orders.filter((o) => o.status === "Issued").length;
+  const received =
+    summary?.received_count ??
+    summary?.received ??
+    orders.filter((o) => o.status === "Received").length;
 
   const hasActiveFilters = statusFilter !== "all";
   const showSpinner = !initialLoaded || (loading && orders.length === 0);
@@ -550,8 +580,18 @@ const PurchaseOrdersPage = () => {
       )}
       {/* ---- Stats Cards ---- */}
       <div className="stats-grid grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mb-6">
-        <MiniStat label="Total Orders" value={total} icon={FileText} color="green" />
-        <MiniStat label="Drafts" value={drafts} icon={PenSquare} color="amber" />
+        <MiniStat
+          label="Total Orders"
+          value={total}
+          icon={FileText}
+          color="green"
+        />
+        <MiniStat
+          label="Drafts"
+          value={drafts}
+          icon={PenSquare}
+          color="amber"
+        />
         <MiniStat label="Issued" value={issued} icon={Send} color="blue" />
         <MiniStat label="Received" value={received} icon={Box} color="green" />
       </div>
@@ -586,7 +626,9 @@ const PurchaseOrdersPage = () => {
           </button>
 
           <button
-            onClick={() => navigate("/admin/accounts/purchases/purchase-orders/new")}
+            onClick={() =>
+              navigate("/admin/accounts/purchases/purchase-orders/new")
+            }
             className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs md:text-sm font-semibold text-white bg-green-500 hover:bg-green-600 rounded-full shadow-md hover:shadow-lg transition-all"
           >
             <Plus size={14} /> New Order
@@ -600,16 +642,21 @@ const PurchaseOrdersPage = () => {
           <Loader2 size={28} className="animate-spin text-green-500" />
         </Card>
       ) : total === 0 && !hasActiveFilters && !searchQuery ? (
-        <EmptyState onCreate={() => navigate("/admin/accounts/purchases/purchase-orders/new")} />
+        <EmptyState
+          onCreate={() =>
+            navigate("/admin/accounts/purchases/purchase-orders/new")
+          }
+        />
       ) : (
         <Card className="overflow-hidden">
-
           {/* 🌟 UNIFIED TOOLBAR ROW 🌟 */}
           <div className="flex flex-wrap items-center gap-3 px-4 sm:px-5 py-3 border-b border-gray-200 dark:border-gray-700">
-
             {/* Search */}
             <div className="relative w-full sm:w-56">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <Search
+                size={14}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+              />
               <input
                 type="text"
                 placeholder="Search orders…"
@@ -633,15 +680,16 @@ const PurchaseOrdersPage = () => {
 
             {/* Inline Filters & Sort */}
             <div className="flex flex-wrap items-center gap-2 flex-1">
-
               {/* Sort By */}
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
                 className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-full px-3 py-1 text-xs text-gray-700 dark:text-gray-200 outline-none focus:border-green-400 cursor-pointer font-medium"
               >
-                {SORT_OPTIONS.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                {SORT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
                 ))}
               </select>
 
@@ -682,21 +730,33 @@ const PurchaseOrdersPage = () => {
                       </th>
                     )}
                     {visibleColumns.vendor && (
-                      <th className="px-3 md:px-4 py-2 md:py-3 text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">Vendor</th>
+                      <th className="px-3 md:px-4 py-2 md:py-3 text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">
+                        Vendor
+                      </th>
                     )}
                     {visibleColumns.date && (
-                      <th className="px-3 md:px-4 py-2 md:py-3 text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">Date</th>
+                      <th className="px-3 md:px-4 py-2 md:py-3 text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">
+                        Date
+                      </th>
                     )}
                     {visibleColumns.deliveryDate && (
-                      <th className="px-3 md:px-4 py-2 md:py-3 text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">Delivery</th>
+                      <th className="px-3 md:px-4 py-2 md:py-3 text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">
+                        Delivery
+                      </th>
                     )}
                     {visibleColumns.total && (
-                      <th className="px-3 md:px-4 py-2 md:py-3 text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">Amount</th>
+                      <th className="px-3 md:px-4 py-2 md:py-3 text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">
+                        Amount
+                      </th>
                     )}
                     {visibleColumns.status && (
-                      <th className="px-3 md:px-4 py-2 md:py-3 text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">Status</th>
+                      <th className="px-3 md:px-4 py-2 md:py-3 text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">
+                        Status
+                      </th>
                     )}
-                    <th className="px-3 md:px-4 py-2 md:py-3 text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">Action</th>
+                    <th className="px-3 md:px-4 py-2 md:py-3 text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400">
+                      Action
+                    </th>
                   </tr>
                 </thead>
 
@@ -747,14 +807,16 @@ const PurchaseOrdersPage = () => {
                         {visibleColumns.deliveryDate && (
                           <td className="px-3 md:px-4 py-2 md:py-3 text-xs md:text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
                             {order.deliveryDate || (
-                              <span className="text-gray-300 dark:text-gray-600">—</span>
+                              <span className="text-gray-300 dark:text-gray-600">
+                                —
+                              </span>
                             )}
                           </td>
                         )}
 
                         {visibleColumns.total && (
                           <td className="px-3 md:px-4 py-2 md:py-3 text-right text-xs md:text-sm font-semibold text-gray-800 dark:text-gray-100 tabular-nums">
-                            ₹{order.total.toFixed(2)}
+                            {formatMoney(order.total, order.currency)}
                           </td>
                         )}
 
@@ -780,7 +842,9 @@ const PurchaseOrdersPage = () => {
                               label="Edit"
                               tone="warning"
                               onClick={() =>
-                                navigate(`/admin/accounts/purchases/purchase-orders/edit/${order.id}`)
+                                navigate(
+                                  `/admin/accounts/purchases/purchase-orders/edit/${order.id}`,
+                                )
                               }
                             />
                             <IconAction
@@ -843,7 +907,6 @@ const PurchaseOrdersPage = () => {
 
                   {attachmentsOpen && (
                     <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl z-50 overflow-hidden animate-fade-in">
-                      {/* Popover header */}
                       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700">
                         <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
                           Attachments
@@ -857,7 +920,6 @@ const PurchaseOrdersPage = () => {
                         </button>
                       </div>
 
-                      {/* File list */}
                       {attachments.length === 0 ? (
                         <div className="px-4 py-6 text-center text-xs text-gray-500">
                           No attachments yet.
@@ -865,11 +927,17 @@ const PurchaseOrdersPage = () => {
                       ) : (
                         <ul className="divide-y divide-gray-100 dark:divide-gray-700 max-h-64 overflow-y-auto">
                           {attachments.map((att) => {
-                            const name = att.file_name || att.name || `Attachment ${att.id}`;
+                            const name =
+                              att.file_name ||
+                              att.name ||
+                              `Attachment ${att.id}`;
                             const fileUrl = att.url || att.file_path || "#";
 
                             return (
-                              <li key={att.id} className="px-4 py-3 flex items-start gap-3 hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                              <li
+                                key={att.id}
+                                className="px-4 py-3 flex items-start gap-3 hover:bg-gray-50 dark:hover:bg-gray-700/40"
+                              >
                                 <div className="w-9 h-9 rounded-md bg-red-50 dark:bg-red-900/30 text-red-500 flex items-center justify-center shrink-0">
                                   <FileText size={16} />
                                 </div>
@@ -886,44 +954,30 @@ const PurchaseOrdersPage = () => {
                                   </a>
                                   <p className="text-[11px] text-gray-500 mt-0.5">
                                     File Size:{" "}
-                                    {att.file_size ? formatFileSize(att.file_size) : "—"}
+                                    {att.file_size
+                                      ? formatFileSize(att.file_size)
+                                      : "—"}
                                   </p>
                                 </div>
 
                                 <div className="flex items-center gap-1 shrink-0">
-                                  {/* Open in new tab */}
                                   <button
                                     type="button"
-                                    onClick={() => window.open(fileUrl, "_blank")}
+                                    onClick={() =>
+                                      window.open(fileUrl, "_blank")
+                                    }
                                     className="text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 p-1.5 rounded-md transition-colors"
                                     title="Open in new tab"
                                     aria-label="Open in new tab"
                                   >
                                     <ExternalLink size={14} />
                                   </button>
-
-                                  {/* Delete */}
-                                  {/* <button
-                                    type="button"
-                                    disabled={deletingAttachmentId === att.id}
-                                    onClick={() => handleDeleteAttachment(att.id)}
-                                    className="text-gray-400 hover:text-red-600 dark:hover:text-red-400 p-1.5 rounded-md transition-colors disabled:opacity-50"
-                                    aria-label="Delete attachment"
-                                    title="Delete attachment"
-                                  >
-                                    {deletingAttachmentId === att.id ? (
-                                      <RefreshCw size={14} className="animate-spin" />
-                                    ) : (
-                                      <Trash2 size={14} />
-                                    )}
-                                  </button> */}
                                 </div>
                               </li>
                             );
                           })}
                         </ul>
                       )}
-
                     </div>
                   )}
                 </div>
@@ -951,7 +1005,9 @@ const PurchaseOrdersPage = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() =>
-                    navigate(`/admin/accounts/purchases/purchase-orders/edit/${selectedOrder.id}`)
+                    navigate(
+                      `/admin/accounts/purchases/purchase-orders/edit/${selectedOrder.id}`,
+                    )
                   }
                   className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs md:text-sm font-semibold text-white bg-green-500 hover:bg-green-600 rounded-full shadow-md hover:shadow-lg transition-all"
                 >
@@ -976,7 +1032,9 @@ const PurchaseOrdersPage = () => {
                   <GhostAction
                     icon={CheckCircle2}
                     label="Mark as issued"
-                    onClick={() => handleStatusChange(selectedOrder, "Issued")}
+                    onClick={() =>
+                      handleStatusChange(selectedOrder, "Issued")
+                    }
                   />
                 )}
                 <GhostAction
@@ -1013,7 +1071,9 @@ const PurchaseOrdersPage = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleStatusChange(selectedOrder, "Issued")}
+                          onClick={() =>
+                            handleStatusChange(selectedOrder, "Issued")
+                          }
                           className="inline-flex items-center gap-1.5 px-3 py-1 text-[11.5px] font-medium text-green-700 dark:text-green-400 bg-white dark:bg-gray-800 border border-green-200 dark:border-green-800 rounded-full hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors"
                         >
                           Mark as issued
@@ -1032,7 +1092,10 @@ const PurchaseOrdersPage = () => {
                   Standard
                 </span>{" "}
                 ·{" "}
-                <a href="#" className="text-green-600 dark:text-green-400 hover:underline">
+                <a
+                  href="#"
+                  className="text-green-600 dark:text-green-400 hover:underline"
+                >
                   Change
                 </a>
               </p>
@@ -1078,7 +1141,9 @@ const PurchaseOrdersPage = () => {
                 <h3 className="text-base font-semibold text-gray-800 dark:text-gray-100">
                   Send Purchase Order
                 </h3>
-                <p className="text-xs text-gray-500">{selectedOrder.orderNumber}</p>
+                <p className="text-xs text-gray-500">
+                  {selectedOrder.orderNumber}
+                </p>
               </div>
               <button
                 type="button"
@@ -1095,7 +1160,10 @@ const PurchaseOrdersPage = () => {
                 <Loader2 size={24} className="animate-spin text-green-500" />
               </div>
             ) : (
-              <form onSubmit={handleSendSubmit} className="space-y-3 text-xs md:text-sm">
+              <form
+                onSubmit={handleSendSubmit}
+                className="space-y-3 text-xs md:text-sm"
+              >
                 <div>
                   <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
                     To <span className="text-red-500">*</span>
@@ -1104,7 +1172,9 @@ const PurchaseOrdersPage = () => {
                     type="email"
                     required
                     value={sendForm.to}
-                    onChange={(e) => setSendForm((p) => ({ ...p, to: e.target.value }))}
+                    onChange={(e) =>
+                      setSendForm((p) => ({ ...p, to: e.target.value }))
+                    }
                     placeholder="vendor@example.com"
                     className="w-full px-3 py-2 text-xs md:text-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30"
                   />
@@ -1116,7 +1186,9 @@ const PurchaseOrdersPage = () => {
                   <input
                     type="text"
                     value={sendForm.ccText}
-                    onChange={(e) => setSendForm((p) => ({ ...p, ccText: e.target.value }))}
+                    onChange={(e) =>
+                      setSendForm((p) => ({ ...p, ccText: e.target.value }))
+                    }
                     placeholder="accounts@example.com, manager@example.com"
                     className="w-full px-3 py-2 text-xs md:text-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30"
                   />
@@ -1129,7 +1201,9 @@ const PurchaseOrdersPage = () => {
                     type="text"
                     required
                     value={sendForm.subject}
-                    onChange={(e) => setSendForm((p) => ({ ...p, subject: e.target.value }))}
+                    onChange={(e) =>
+                      setSendForm((p) => ({ ...p, subject: e.target.value }))
+                    }
                     className="w-full px-3 py-2 text-xs md:text-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30"
                   />
                 </div>
@@ -1140,7 +1214,9 @@ const PurchaseOrdersPage = () => {
                   <textarea
                     rows={4}
                     value={sendForm.message}
-                    onChange={(e) => setSendForm((p) => ({ ...p, message: e.target.value }))}
+                    onChange={(e) =>
+                      setSendForm((p) => ({ ...p, message: e.target.value }))
+                    }
                     className="w-full px-3 py-2 text-xs md:text-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30"
                   />
                 </div>
@@ -1150,7 +1226,10 @@ const PurchaseOrdersPage = () => {
                       type="checkbox"
                       checked={sendForm.attachPdf}
                       onChange={(e) =>
-                        setSendForm((p) => ({ ...p, attachPdf: e.target.checked }))
+                        setSendForm((p) => ({
+                          ...p,
+                          attachPdf: e.target.checked,
+                        }))
                       }
                       className="rounded border-gray-300 text-green-500 focus:ring-green-400"
                     />
@@ -1161,7 +1240,10 @@ const PurchaseOrdersPage = () => {
                       type="checkbox"
                       checked={sendForm.includeShareLink}
                       onChange={(e) =>
-                        setSendForm((p) => ({ ...p, includeShareLink: e.target.checked }))
+                        setSendForm((p) => ({
+                          ...p,
+                          includeShareLink: e.target.checked,
+                        }))
                       }
                       className="rounded border-gray-300 text-green-500 focus:ring-green-400"
                     />
@@ -1182,7 +1264,11 @@ const PurchaseOrdersPage = () => {
                     disabled={sending}
                     className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs md:text-sm font-semibold text-white bg-green-500 hover:bg-green-600 rounded-full disabled:opacity-50"
                   >
-                    {sending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+                    {sending ? (
+                      <Loader2 size={13} className="animate-spin" />
+                    ) : (
+                      <Send size={13} />
+                    )}
                     {sending ? "Sending…" : "Send"}
                   </button>
                 </div>
@@ -1201,7 +1287,9 @@ const PurchaseOrdersPage = () => {
                 <h3 className="text-base font-semibold text-gray-800 dark:text-gray-100">
                   Share Purchase Order
                 </h3>
-                <p className="text-xs text-gray-500">{selectedOrder.orderNumber}</p>
+                <p className="text-xs text-gray-500">
+                  {selectedOrder.orderNumber}
+                </p>
               </div>
               <button
                 type="button"
@@ -1237,7 +1325,11 @@ const PurchaseOrdersPage = () => {
                       disabled={!shareData.shareUrl}
                       className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-white bg-green-500 hover:bg-green-600 rounded-lg disabled:opacity-50"
                     >
-                      {copiedShare ? <Check size={13} /> : <Copy size={13} />}
+                      {copiedShare ? (
+                        <Check size={13} />
+                      ) : (
+                        <Copy size={13} />
+                      )}
                       {copiedShare ? "Copied" : "Copy"}
                     </button>
                   </div>
@@ -1281,7 +1373,10 @@ const PurchaseOrdersPage = () => {
                     onClick={handleRegenerateShare}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 rounded-full hover:bg-gray-50 dark:hover:bg-gray-700/50 disabled:opacity-50"
                   >
-                    <RefreshCw size={12} className={sharing ? "animate-spin" : ""} />
+                    <RefreshCw
+                      size={12}
+                      className={sharing ? "animate-spin" : ""}
+                    />
                     Regenerate
                   </button>
                 </div>
@@ -1297,21 +1392,23 @@ const PurchaseOrdersPage = () => {
 /* ---------- sub-components ---------- */
 
 const MiniStat = ({ label, value, icon: Icon, color }) => {
-  const bg = {
-    green: "bg-green-100 dark:bg-green-900/30",
-    blue: "bg-blue-100 dark:bg-blue-900/30",
-    amber: "bg-amber-100 dark:bg-amber-900/30",
-    red: "bg-red-100 dark:bg-red-900/30",
-    violet: "bg-violet-100 dark:bg-violet-900/30",
-  }[color] || "bg-gray-100 dark:bg-gray-700";
+  const bg =
+    {
+      green: "bg-green-100 dark:bg-green-900/30",
+      blue: "bg-blue-100 dark:bg-blue-900/30",
+      amber: "bg-amber-100 dark:bg-amber-900/30",
+      red: "bg-red-100 dark:bg-red-900/30",
+      violet: "bg-violet-100 dark:bg-violet-900/30",
+    }[color] || "bg-gray-100 dark:bg-gray-700";
 
-  const fg = {
-    green: "text-green-600 dark:text-green-400",
-    blue: "text-blue-600 dark:text-blue-400",
-    amber: "text-amber-600 dark:text-amber-400",
-    red: "text-red-600 dark:text-red-400",
-    violet: "text-violet-600 dark:text-violet-400",
-  }[color] || "text-gray-600 dark:text-gray-400";
+  const fg =
+    {
+      green: "text-green-600 dark:text-green-400",
+      blue: "text-blue-600 dark:text-blue-400",
+      amber: "text-amber-600 dark:text-amber-400",
+      red: "text-red-600 dark:text-red-400",
+      violet: "text-violet-600 dark:text-violet-400",
+    }[color] || "text-gray-600 dark:text-gray-400";
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-xl p-3 md:p-4 border border-gray-200 dark:border-gray-700 transition-all hover:-translate-y-0.5 hover:shadow-soft">
@@ -1355,137 +1452,148 @@ const EmptyState = ({ onCreate }) => (
 
 /* ---------- preview ---------- */
 
-const PoPreview = ({ order }) => (
-  <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-6 sm:p-10 mx-auto max-w-3xl relative text-gray-800 dark:text-gray-200 shadow-soft">
-    {order.status === "Draft" && (
-      <div className="absolute top-3 left-3 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-gray-200 dark:bg-gray-700 text-gray-500 rounded-full">
-        Draft
-      </div>
-    )}
-
-    <div className="flex justify-between items-start mb-10">
-      <div className="text-[11.5px] space-y-0.5">
-        <p className="font-semibold text-gray-800 dark:text-gray-100">Fidha</p>
-        <p className="text-gray-500">Kerala</p>
-        <p className="text-gray-500">India</p>
-        <p className="text-gray-500">fidh3549@gmail.com</p>
-      </div>
-      <div className="text-right">
-        <h1 className="text-xl font-semibold tracking-tight text-gray-800 dark:text-gray-100">
-          Purchase order
-        </h1>
-        <p className="text-[11px] text-gray-500 mt-1"># {order.orderNumber}</p>
-      </div>
-    </div>
-
-    <div className="grid grid-cols-2 gap-6 text-[11.5px] mb-6">
-      <div className="space-y-3">
-        <div>
-          <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">
-            Vendor
-          </p>
-          <p className="font-medium text-gray-800 dark:text-gray-100">{order.vendor}</p>
+const PoPreview = ({ order }) => {
+  const currency = order.currency || "AED";
+  return (
+    <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-6 sm:p-10 mx-auto max-w-3xl relative text-gray-800 dark:text-gray-200 shadow-soft">
+      {order.status === "Draft" && (
+        <div className="absolute top-3 left-3 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-gray-200 dark:bg-gray-700 text-gray-500 rounded-full">
+          Draft
         </div>
-        {order.deliveryAddress && (
+      )}
+
+      <div className="flex justify-between items-start mb-10">
+        <div className="text-[11.5px] space-y-0.5">
+          <p className="font-semibold text-gray-800 dark:text-gray-100">Fidha</p>
+          <p className="text-gray-500">Kerala</p>
+          <p className="text-gray-500">India</p>
+          <p className="text-gray-500">fidh3549@gmail.com</p>
+        </div>
+        <div className="text-right">
+          <h1 className="text-xl font-semibold tracking-tight text-gray-800 dark:text-gray-100">
+            Purchase order
+          </h1>
+          <p className="text-[11px] text-gray-500 mt-1">
+            # {order.orderNumber}
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-6 text-[11.5px] mb-6">
+        <div className="space-y-3">
           <div>
             <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">
-              Deliver to
+              Vendor
             </p>
-            <p className="text-gray-600 dark:text-gray-300 whitespace-pre-wrap leading-relaxed">
-              {order.deliveryAddress}
+            <p className="font-medium text-gray-800 dark:text-gray-100">
+              {order.vendor}
             </p>
           </div>
-        )}
-      </div>
-      <div className="text-right space-y-0.5 text-gray-500">
-        <p>
-          Date{" "}
-          <span className="text-gray-800 dark:text-gray-100 ml-1">{order.date}</span>
-        </p>
-        {order.deliveryDate && (
+          {order.deliveryAddress && (
+            <div>
+              <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                Deliver to
+              </p>
+              <p className="text-gray-600 dark:text-gray-300 whitespace-pre-wrap leading-relaxed">
+                {order.deliveryAddress}
+              </p>
+            </div>
+          )}
+        </div>
+        <div className="text-right space-y-0.5 text-gray-500">
           <p>
-            Delivery{" "}
+            Date{" "}
             <span className="text-gray-800 dark:text-gray-100 ml-1">
-              {order.deliveryDate}
+              {order.date}
             </span>
           </p>
-        )}
+          {order.deliveryDate && (
+            <p>
+              Delivery{" "}
+              <span className="text-gray-800 dark:text-gray-100 ml-1">
+                {order.deliveryDate}
+              </span>
+            </p>
+          )}
+        </div>
       </div>
-    </div>
 
-    <table className="w-full border-collapse text-[11.5px] mb-4">
-      <thead>
-        <tr className="bg-gray-50 dark:bg-gray-700/50 border-y border-gray-200 dark:border-gray-700">
-          <th className="text-left text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2 w-6">
-            #
-          </th>
-          <th className="text-left text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2">
-            Item
-          </th>
-          <th className="text-right text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2">
-            Qty
-          </th>
-          <th className="text-right text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2">
-            Rate
-          </th>
-          <th className="text-right text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2">
-            Amount
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {order.items?.map((item, idx) => (
-          <tr
-            key={item.id ?? idx}
-            className="border-b border-gray-200 dark:border-gray-700"
-          >
-            <td className="py-2 px-2 text-gray-400 tabular-nums">{idx + 1}</td>
-            <td className="py-2 px-2">
-              <p className="font-medium text-gray-800 dark:text-gray-100">
-                {item.name}
-              </p>
-              {item.description && (
-                <p className="text-[10px] text-gray-500 mt-0.5">
-                  {item.description}
-                </p>
-              )}
-            </td>
-            <td className="py-2 px-2 text-right tabular-nums">
-              {Number(item.quantity).toFixed(2)}
-            </td>
-            <td className="py-2 px-2 text-right tabular-nums">
-              {Number(item.rate).toFixed(2)}
-            </td>
-            <td className="py-2 px-2 text-right tabular-nums">
-              {Number(item.amount).toFixed(2)}
-            </td>
+      <table className="w-full border-collapse text-[11.5px] mb-4">
+        <thead>
+          <tr className="bg-gray-50 dark:bg-gray-700/50 border-y border-gray-200 dark:border-gray-700">
+            <th className="text-left text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2 w-6">
+              #
+            </th>
+            <th className="text-left text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2">
+              Item
+            </th>
+            <th className="text-right text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2">
+              Qty
+            </th>
+            <th className="text-right text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2">
+              Rate
+            </th>
+            <th className="text-right text-[10px] font-semibold text-gray-500 dark:text-gray-400 py-2 px-2">
+              Amount
+            </th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {order.items?.map((item, idx) => (
+            <tr
+              key={item.id ?? idx}
+              className="border-b border-gray-200 dark:border-gray-700"
+            >
+              <td className="py-2 px-2 text-gray-400 tabular-nums">{idx + 1}</td>
+              <td className="py-2 px-2">
+                <p className="font-medium text-gray-800 dark:text-gray-100">
+                  {item.name}
+                </p>
+                {item.description && (
+                  <p className="text-[10px] text-gray-500 mt-0.5">
+                    {item.description}
+                  </p>
+                )}
+              </td>
+              <td className="py-2 px-2 text-right tabular-nums">
+                {Number(item.quantity).toFixed(2)}
+              </td>
+              <td className="py-2 px-2 text-right tabular-nums">
+                {Number(item.rate).toFixed(2)}
+              </td>
+              <td className="py-2 px-2 text-right tabular-nums">
+                {Number(item.amount).toFixed(2)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
-    <div className="flex justify-end">
-      <div className="w-64 text-[11.5px]">
-        <div className="flex justify-between py-1 text-gray-500">
-          <span>Subtotal</span>
-          <span className="text-gray-800 dark:text-gray-100 tabular-nums">
-            {Number(order.subTotal || order.total).toFixed(2)}
-          </span>
+      <div className="flex justify-end">
+        <div className="w-64 text-[11.5px]">
+          <div className="flex justify-between py-1 text-gray-500">
+            <span>Subtotal</span>
+            <span className="text-gray-800 dark:text-gray-100 tabular-nums">
+              {formatMoney(order.subTotal || order.total, currency)}
+            </span>
+          </div>
+          <div className="flex justify-between py-2 border-t border-gray-200 dark:border-gray-700 font-semibold text-gray-800 dark:text-gray-100">
+            <span>Total</span>
+            <span className="tabular-nums">
+              {formatMoney(order.total, currency)}
+            </span>
+          </div>
         </div>
-        <div className="flex justify-between py-2 border-t border-gray-200 dark:border-gray-700 font-semibold text-gray-800 dark:text-gray-100">
-          <span>Total</span>
-          <span className="tabular-nums">₹{Number(order.total).toFixed(2)}</span>
+      </div>
+
+      <div className="mt-12 flex justify-end text-[10.5px] text-gray-500">
+        <div className="text-center">
+          <div className="w-40 h-px bg-gray-300 dark:bg-gray-700 mb-1"></div>
+          <p className="text-[9.5px]">Authorized signature</p>
         </div>
       </div>
     </div>
-
-    <div className="mt-12 flex justify-end text-[10.5px] text-gray-500">
-      <div className="text-center">
-        <div className="w-40 h-px bg-gray-300 dark:bg-gray-700 mb-1"></div>
-        <p className="text-[9.5px]">Authorized signature</p>
-      </div>
-    </div>
-  </div>
-);
+  );
+};
 
 export default PurchaseOrdersPage;
