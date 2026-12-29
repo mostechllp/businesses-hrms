@@ -5,49 +5,68 @@ import apiClient from "../../../../utils/apiClient";
 /* ---------- helpers ---------- */
 
 // Map internal camelCase address → backend snake_case object (NOT a string!)
+// src/store/slices/accounts/customersSlice.js
 const toBackendAddress = (addr) => {
   if (!addr) return null;
   const out = {
     attention: addr.attention || "",
+    country: addr.country || "",
     street1: addr.street1 || "",
     street2: addr.street2 || "",
     city: addr.city || "",
     state: addr.state || "",
     pin_code: addr.pinCode || "",
     phone: addr.phone || "",
+    fax: addr.fax || "",
   };
-  // Return null only if every field is empty
   const hasValue = Object.values(out).some((v) => v !== "");
   return hasValue ? out : null;
 };
 
-// Build the shared payload body used by both create & update
-// Build the shared payload body used by both create & update
+// In buildCustomerPayload:
 const buildCustomerPayload = (customerData) => {
   const currencies = (customerData.currencies || []).map((c) =>
     typeof c === "string" ? c : c.value ?? c.code,
   );
 
-  // Ensure base_currency is in currencies list
-  const baseCurrency =
-    customerData.baseCurrency || currencies[0] || null;
+  const baseCurrency = customerData.baseCurrency || currencies[0] || null;
+  const paymentMode =
+    String(customerData.paymentMode || "Credit").toLowerCase() === "cash"
+      ? "Cash"
+      : "Credit";
 
   return {
     customer_type: customerData.type || null,
     salutation: customerData.salutation || null,
     first_name: customerData.firstName || null,
     last_name: customerData.lastName || null,
-    
-    // ✅ FIX: Only use company name if it exists, otherwise null
-    company_name: customerData.companyName?.trim() || null, 
-    
+    company_name: customerData.companyName?.trim() || null,
     display_name: customerData.displayName || null,
     email: customerData.email || null,
     country: customerData.country || null,
     work_phone: customerData.workPhone || null,
     mobile: customerData.mobile || null,
+
+    // Tax Information (Zoho style)
     gstin_pan: customerData.pan || null,
-    currencies: currencies.length ? currencies : baseCurrency ? [baseCurrency] : [],
+    tax_registration_number: customerData.pan || null,
+    place_of_supply: customerData.placeOfSupply || null,
+    tin: customerData.tin || null,
+    buyer_id: customerData.buyerId || null,
+    legal_name: customerData.legalName || null,
+    tax_exempt: Boolean(customerData.taxExempt),
+    reverse_charge: Boolean(customerData.reverseCharge),
+
+    // Payment Mode
+    payment_mode: paymentMode,
+    immediately_through:
+      paymentMode === "Cash" ? customerData.immediatelyThrough || null : null,
+
+    currencies: currencies.length
+      ? currencies
+      : baseCurrency
+        ? [baseCurrency]
+        : [],
     base_currency: baseCurrency,
     exchange_rates: customerData.exchangeRates || {},
     opening_balance: Number(customerData.openingBalance) || 0,
@@ -58,6 +77,7 @@ const buildCustomerPayload = (customerData) => {
     shipping_address: toBackendAddress(customerData.shippingAddress),
     remarks: customerData.remarks || null,
     attachment_document_id: customerData.attachment_document_id ?? null,
+    customer_number: customerData.customerNumber || null,
   };
 };
 
@@ -312,11 +332,50 @@ export const importCustomers = createAsyncThunk(
   }
 );
 
+const PREFS_URL = "/accounts/revenue/customers/number-preferences";
+
+const fromBackendPrefs = (p) => ({
+  autoGenerate: Boolean(p.auto_generate ?? p.autoGenerate ?? true),
+  prefix: p.prefix ?? "CUS-",
+  nextNumber: String(p.next_number ?? p.nextNumber ?? "000001"),
+  restartFiscalYear: Boolean(p.restart_fiscal_year ?? p.restartFiscalYear),
+});
+
+export const fetchCustomerNumberPreferences = createAsyncThunk(
+  "customers/fetchNumberPreferences",
+  async (_, { rejectWithValue }) => {
+    try {
+      const { data } = await apiClient.get(PREFS_URL);
+      return fromBackendPrefs(data.data ?? data);
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || err.message);
+    }
+  },
+);
+
+export const saveCustomerNumberPreferences = createAsyncThunk(
+  "customers/saveNumberPreferences",
+  async (prefs, { rejectWithValue }) => {
+    try {
+      const { data } = await apiClient.put(PREFS_URL, {
+        auto_generate: prefs.autoGenerate,
+        prefix: prefs.prefix,
+        next_number: prefs.nextNumber,
+        restart_fiscal_year: prefs.restartFiscalYear,
+      });
+      return fromBackendPrefs(data.data ?? data);
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || err.message);
+    }
+  },
+);
+
 /* ---------- slice ---------- */
 
 const initialState = {
   customers: [],
   selectedCustomer: null,
+  numberPreferences: null,
   pagination: { currentPage: 1, perPage: 25, total: 0, lastPage: 1 },
   formOptions: {
     salutations: [],
@@ -489,6 +548,14 @@ const customersSlice = createSlice({
         s.contactPersonSubmitting = false;
         s.error = a.payload;
       });
+
+      builder
+  .addCase(fetchCustomerNumberPreferences.fulfilled, (s, a) => {
+    s.numberPreferences = a.payload;
+  })
+  .addCase(saveCustomerNumberPreferences.fulfilled, (s, a) => {
+    s.numberPreferences = a.payload;
+  });
   },
 });
 

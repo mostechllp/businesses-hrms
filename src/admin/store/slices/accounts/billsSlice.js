@@ -20,6 +20,8 @@ const buildItemPayload = (item) => ({
   rate: toNumber(item.rate),
   discount: toNumber(item.discount),
   customer: item.customer ?? null,
+  tax_type: item.taxType ?? "Exempt",
+  tax: toNumber(item.tax) || 0
 });
 
 const buildBillPayload = (d) => ({
@@ -44,6 +46,7 @@ const buildBillPayload = (d) => ({
   terms_and_conditions: d.termsAndConditions ?? null,
   items: (d.items || []).map(buildItemPayload),
   attachment_document_id: d.attachment_document_id ?? null,
+  tax: Number(d.tax) || 0
 });
 
 /* ---- snake_case → camelCase (UI shape) ---- */
@@ -113,6 +116,7 @@ const fromBackendBill = (b) => {
     discountType: b.discount_type ?? b.discountType ?? null,
     taxType: b.tax_type ?? b.taxType ?? null,
     taxName: b.tax_name ?? b.taxName ?? null,
+    tax: Number(b.tax) || 0,
     taxRate: toNumber(b.tax_rate ?? b.taxRate),
     adjustment: toNumber(b.adjustment),
     notes: b.notes ?? "",

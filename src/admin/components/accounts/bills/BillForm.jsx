@@ -29,9 +29,23 @@ import DateInput from "../../common/DateInput";
 import TransactionNumberSettingsModal from "../common/TransactionNumberSettingsModal";
 import { useDefaultCurrency } from "../../../hooks/useDefaultCurrency";
 
+/* ---------- tax options (mirrors InvoiceForm) ---------- */
+const TAX_TYPE_OPTIONS = [
+  { value: "Exempt", label: "Exempt", rate: 0 },
+  { value: "Out of Scope", label: "Out of Scope", rate: 0 },
+  { value: "Output Tax", label: "Output Tax", rate: 5 },
+  { value: "Zero Rated Tax", label: "Zero Rated Tax", rate: 0 },
+];
+
+const getTaxRateFromType = (type) => {
+  const found = TAX_TYPE_OPTIONS.find((o) => o.value === type);
+  return found ? found.rate : 0;
+};
+
 const toOptions = (arr = []) =>
   (arr || []).map((v) => (typeof v === "string" ? { value: v, label: v } : v));
 
+/* ---------- totals (includes line-level tax) ---------- */
 const computeTotals = (
   items = [],
   taxType = "TDS",
@@ -39,11 +53,16 @@ const computeTotals = (
   adjustment = 0,
 ) => {
   const subTotal = items.reduce((s, i) => s + (Number(i.amount) || 0), 0);
+  const lineTaxTotal = items.reduce(
+    (s, i) => s + (Number(i.amount) || 0) * ((Number(i.tax) || 0) / 100),
+    0,
+  );
   const rate = Number(taxRate) || 0;
   const taxAmount = subTotal * (rate / 100);
   const signedTax = taxType === "TCS" ? taxAmount : -taxAmount;
-  const total = subTotal + signedTax + (Number(adjustment) || 0);
-  return { subTotal, taxAmount, total };
+  const total =
+    subTotal + lineTaxTotal + signedTax + (Number(adjustment) || 0);
+  return { subTotal, taxAmount, lineTaxTotal, total };
 };
 
 const numberInputCls =
@@ -106,6 +125,8 @@ const emptyItem = (defaultCurrency = "") => ({
   amount: 0,
   currency: defaultCurrency,
   customer: "",
+  tax: 0,
+  taxType: "Exempt",
 });
 
 /* ---------- page ---------- */
@@ -157,12 +178,12 @@ const BillForm = () => {
   } = formOptions || {};
 
   const { currencies: currencyOptions, defaultCurrency } = useDefaultCurrency(
-  formOptions?.currencies,
-  [
-    existingBill?.currency,
-    ...(existingBill?.items || []).map((i) => i.currency),
-  ],
-);
+    formOptions?.currencies,
+    [
+      existingBill?.currency,
+      ...(existingBill?.items || []).map((i) => i.currency),
+    ],
+  );
 
   const [isNumberSettingsOpen, setIsNumberSettingsOpen] = useState(false);
   const [localError, setLocalError] = useState(null);
@@ -229,7 +250,6 @@ const BillForm = () => {
     if (!optionsLoaded) return;
     if (!nextBillNumber) return;
 
-    // Try to split "BILL-0001" into prefix + next number.
     const match = String(nextBillNumber).match(/^(.*?)(\d+)$/);
     const prefix = match ? match[1] || "BILL-" : "BILL-";
     const nextNumber = match ? match[2] : "";
@@ -274,6 +294,11 @@ const BillForm = () => {
             (c) => c.label === it.name || c.name === it.name,
           );
 
+          const taxType =
+            it.taxType ??
+            it.tax_type ??
+            (Number(it.tax ?? it.tax_rate) > 0 ? "Output Tax" : "Exempt");
+
           return {
             id: it.id ?? `item-${idx}`,
             itemId: it.itemId || matchedCatalogItem?.value || null,
@@ -286,6 +311,8 @@ const BillForm = () => {
             amount: Number(it.amount) || 0,
             currency: it.currency || existingBill.currency || defaultCurrency,
             customer: it.customer || "",
+            tax: Number(it.tax ?? it.tax_rate) || 0,
+            taxType,
           };
         })
       : [emptyItem(defaultCurrency)];
@@ -454,6 +481,8 @@ const BillForm = () => {
         account: current.account || newOpt.account,
         currency: newOpt.currency || prev.currency,
         quantity: Number(current.quantity) || 1,
+        tax: newOpt.tax,
+        taxType: newOpt.tax > 0 ? "Output Tax" : "Exempt",
       };
       updated.amount =
         Number(updated.quantity) *
@@ -538,7 +567,6 @@ const BillForm = () => {
     return [...base, ...extras];
   }, [itemCatalog, createdItems, defaultCurrency]);
 
-
   const selectedVendorValue = useMemo(() => {
     if (formData.vendorId != null) return formData.vendorId;
     const byLabel = vendorOptions.find((v) => v.label === formData.vendor);
@@ -603,6 +631,12 @@ const BillForm = () => {
       i === index ? { ...item } : item,
     );
     next[index][field] = value;
+
+    // Auto-set default rate when the tax type changes
+    if (field === "taxType") {
+      next[index].tax = getTaxRateFromType(value);
+    }
+
     if (["quantity", "rate", "discount"].includes(field)) {
       next[index].amount = recomputeItemAmount(next[index]);
     }
@@ -634,6 +668,10 @@ const BillForm = () => {
           description: match.description || items[index].description || "",
           account: match.account || items[index].account || "",
           currency: match.currency || prev.currency,
+          tax: Number(match.tax) || 0,
+          taxType:
+            match.taxType ||
+            (Number(match.tax) > 0 ? "Output Tax" : "Exempt"),
         };
         updated.amount = recomputeItemAmount(updated);
         items[index] = updated;
@@ -737,7 +775,7 @@ const BillForm = () => {
 
   const title = isEdit ? "Edit bill" : "New bill";
   const displayError = localError || sliceError;
-  const { taxAmount } = computeTotals(
+  const { taxAmount, lineTaxTotal } = computeTotals(
     formData.items,
     formData.taxType,
     formData.taxRate,
@@ -920,7 +958,7 @@ const BillForm = () => {
             className="!py-0"
           >
             <div className="overflow-x-auto -mx-5 sm:-mx-6 px-5 sm:px-6">
-              <table className="w-full min-w-[1000px] border-collapse text-xs md:text-[12.5px]">
+              <table className="w-full min-w-[1150px] border-collapse text-xs md:text-[12.5px]">
                 <thead>
                   <tr className="bg-gray-50 dark:bg-gray-700/50 border-y border-gray-200 dark:border-gray-700">
                     <th className="text-center text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 w-10">
@@ -943,6 +981,9 @@ const BillForm = () => {
                     </th>
                     <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-24">
                       Disc %
+                    </th>
+                    <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-40">
+                      Taxes
                     </th>
                     <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-36">
                       Customer
@@ -1055,6 +1096,39 @@ const BillForm = () => {
                             )
                           }
                         />
+                      </td>
+
+                      {/* Taxes dropdown + custom % — mirrors InvoiceForm */}
+                      <td className="py-3 px-3">
+                        <div className="flex items-center gap-1.5">
+                          <div className="flex-1 min-w-0">
+                            <SearchableSelect
+                              value={item.taxType || "Exempt"}
+                              onChange={(val) =>
+                                handleItemChange(index, "taxType", val)
+                              }
+                              options={TAX_TYPE_OPTIONS}
+                              placeholder="Select taxes"
+                              clearable={false}
+                            />
+                          </div>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            title="Custom tax %"
+                            placeholder="%"
+                            className="w-14 px-1.5 py-1.5 text-[11.5px] text-right bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-400 tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            value={item.tax || ""}
+                            onChange={(e) =>
+                              handleItemChange(
+                                index,
+                                "tax",
+                                Number(e.target.value) || 0,
+                              )
+                            }
+                          />
+                        </div>
                       </td>
 
                       <td className="py-3 px-3">
@@ -1225,6 +1299,12 @@ const BillForm = () => {
                   value={formData.subTotal.toFixed(2)}
                 />
 
+                {/* Line-level tax total */}
+                <SummaryRow
+                  label="Tax"
+                  value={lineTaxTotal.toFixed(2)}
+                />
+
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     {(taxTypes?.length ? taxTypes : ["TDS", "TCS"]).map((t) => (
@@ -1286,7 +1366,8 @@ const BillForm = () => {
                     Total
                   </span>
                   <span className="text-lg font-bold text-gray-800 dark:text-gray-50 tabular-nums">
-                    {formData.currency || defaultCurrency} {formData.total.toFixed(2)}
+                    {formData.currency || defaultCurrency}{" "}
+                    {formData.total.toFixed(2)}
                   </span>
                 </div>
               </div>

@@ -35,18 +35,28 @@ import { useFormValidation } from "../../../../validation/useFormValidation";
 const getTaxLabel = (currency) => {
   switch (currency) {
     case "INR":
-      return "GST %";
+      return "GST";
     case "AED":
     case "SAR":
-      return "VAT %";
+      return "VAT";
     default:
-      return "Tax %";
+      return "Tax";
   }
 };
 
-const todayISO = () => new Date().toISOString().split("T")[0];
-const plusDaysISO = (days) =>
-  new Date(Date.now() + days * 86400000).toISOString().split("T")[0];
+const toLocalISO = (d) => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+};
+const todayISO = () => toLocalISO(new Date());
+const plusDaysISO = (days) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return toLocalISO(d);
+};
+
 const numberInputCls =
   "w-full px-2 py-1.5 !text-[12.5px] !text-right bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-400 transition tabular-nums " +
   "[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none";
@@ -60,7 +70,61 @@ const emptyItem = (defaultCurrency = "") => ({
   rate: 0,
   currency: defaultCurrency,
   tax: 0,
+  taxType: "Exempt", // NEW: tax selector label
 });
+
+/* ---------- UAE emirates for Place of Supply ---------- */
+const EMIRATE_OPTIONS = [
+  "Abu Dhabi",
+  "Ajman",
+  "Dubai",
+  "Fujairah",
+  "Ras Al Khaimah",
+  "Sharjah",
+  "Umm Al Quwain",
+].map((e) => ({ value: e, label: e }));
+
+/* ---------- tax options (mirrors the reference screenshot) ---------- */
+const TAX_TYPE_OPTIONS = [
+  { value: "Exempt", label: "Exempt" },
+  { value: "Out of Scope", label: "Out of Scope" },
+  { value: "Output Tax", label: "Output Tax" },
+  { value: "Zero Rated Tax", label: "Zero Rated Tax" },
+];
+
+/* ---------- due date calculation from payment terms ---------- */
+const TERM_DAY_MAP = {
+  "due on receipt": 0,
+  "net 0": 0,
+  immediate: 0,
+  "net 7": 7,
+  "net 10": 10,
+  "net 15": 15,
+  "net 30": 30,
+  "net 45": 45,
+  "net 60": 60,
+  "net 90": 90,
+};
+
+const calcDueDate = (invoiceDateISO, paymentTermsLabel) => {
+  if (!invoiceDateISO) return "";
+  const term = String(paymentTermsLabel || "").trim().toLowerCase();
+
+  const netMatch = term.match(/net\s*(\d+)/);
+  let days = null;
+  if (netMatch) days = parseInt(netMatch[1], 10);
+  else if (term in TERM_DAY_MAP) days = TERM_DAY_MAP[term];
+  else {
+    const numMatch = term.match(/(\d+)/);
+    days = numMatch ? parseInt(numMatch[1], 10) : 0;
+  }
+
+  const [y, m, d] = String(invoiceDateISO).slice(0, 10).split("-").map(Number);
+  if (!y || !m || !d) return "";
+  const base = new Date(y, m - 1, d); // local midnight — no UTC drift
+  base.setDate(base.getDate() + (Number.isFinite(days) ? days : 0));
+  return toLocalISO(base);
+};
 
 /* ---------- primitives ---------- */
 const Field = ({ label, required, children, className = "" }) => (
@@ -140,12 +204,12 @@ const InvoiceForm = () => {
   const pendingCustomerRef = useRef(null);
 
   const { currencies, defaultCurrency } = useDefaultCurrency(
-  formOptions.currencies,
-  [
-    selectedInvoice?.currency,
-    ...(selectedInvoice?.items || []).map((i) => i.currency),
-  ],
-);
+    formOptions.currencies,
+    [
+      selectedInvoice?.currency,
+      ...(selectedInvoice?.items || []).map((i) => i.currency),
+    ],
+  );
 
   const itemOptions = useMemo(() => {
     const base = Array.isArray(formOptions.items) ? formOptions.items : [];
@@ -184,7 +248,7 @@ const InvoiceForm = () => {
     customerId: null,
     customerName: "",
     invoiceDate: todayISO(),
-    dueDate: plusDaysISO(30),
+    dueDate: plusDaysISO(0),
     paymentTerms: formOptions.paymentTerms?.[0]?.value || "Due on Receipt",
     salesperson: "",
     subject: "",
@@ -195,6 +259,7 @@ const InvoiceForm = () => {
     discount: 0,
     discountType: "percentage",
     adjustment: 0,
+    placeOfSupply: "",
     items: [emptyItem(defaultCurrency)],
   });
 
@@ -234,7 +299,7 @@ const InvoiceForm = () => {
       customerId: selectedInvoice.customerId ?? null,
       customerName: selectedInvoice.customerName || "",
       invoiceDate: selectedInvoice.invoiceDate || todayISO(),
-      dueDate: selectedInvoice.dueDate || plusDaysISO(30),
+      dueDate: selectedInvoice.dueDate || plusDaysISO(0),
       paymentTerms: selectedInvoice.paymentTerms || "Due on Receipt",
       salesperson: selectedInvoice.salesperson || "",
       subject: selectedInvoice.subject || "",
@@ -245,6 +310,8 @@ const InvoiceForm = () => {
       discount: selectedInvoice.discount || 0,
       discountType: selectedInvoice.discountType || "percentage",
       adjustment: selectedInvoice.adjustment || 0,
+      placeOfSupply:
+        selectedInvoice.placeOfSupply ?? selectedInvoice.place_of_supply ?? "",
       items:
         selectedInvoice.items?.length > 0
           ? selectedInvoice.items.map((it, idx) => ({
@@ -257,6 +324,7 @@ const InvoiceForm = () => {
               currency:
                 it.currency || selectedInvoice.currency || defaultCurrency,
               tax: Number(it.tax) || 0,
+              taxType: it.taxType ?? it.tax_type ?? "Exempt",
             }))
           : [emptyItem(defaultCurrency)],
     });
@@ -269,8 +337,17 @@ const InvoiceForm = () => {
     }
   }, [isEdit, formOptions.nextInvoiceNumber]);
 
+  /* ---- auto-calc due date whenever invoice date or payment terms change ---- */
+  useEffect(() => {
+    if (!formData.invoiceDate) return;
+    const computed = calcDueDate(formData.invoiceDate, formData.paymentTerms);
+    if (computed && computed !== formData.dueDate) {
+      setFormData((prev) => ({ ...prev, dueDate: computed }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData.invoiceDate, formData.paymentTerms]);
+
   // Capture createdCustomer / createdItem from navigation state into refs
-  // so they survive option reloads and are applied exactly once.
   useEffect(() => {
     const created = location.state?.createdCustomer;
     if (created) pendingCustomerRef.current = created;
@@ -310,11 +387,33 @@ const InvoiceForm = () => {
       return;
     }
 
-    setCreatedCustomer({ value, label: label || String(value) });
+    setCreatedCustomer({
+      value,
+      label: label || String(value),
+      baseCurrency:
+        created.baseCurrency ?? created.base_currency ?? undefined,
+      paymentTerms: created.paymentTerms ?? created.payment_terms ?? undefined,
+      placeOfSupply:
+        created.placeOfSupply ??
+        created.place_of_supply ??
+        created.billing_state ??
+        created.state ??
+        "",
+    });
     setFormData((prev) => ({
       ...prev,
       customerId: value,
       customerName: label,
+      currency: created.baseCurrency ?? created.base_currency ?? prev.currency,
+      paymentTerms:
+        created.paymentTerms ?? created.payment_terms ?? prev.paymentTerms,
+      placeOfSupply:
+        created.placeOfSupply ??
+        created.place_of_supply ??
+        created.billing_state ??
+        created.state ??
+        prev.placeOfSupply ??
+        "",
     }));
 
     pendingCustomerRef.current = null;
@@ -405,6 +504,9 @@ const InvoiceForm = () => {
   const primaryCurrency =
     formData.items[0]?.currency || formData.currency || defaultCurrency;
   const taxLabel = getTaxLabel(primaryCurrency);
+  const isUAE =
+    String(primaryCurrency || "").toUpperCase() === "AED" ||
+    String(formData.currency || "").toUpperCase() === "AED";
 
   const handleItemChange = (index, field, value) => {
     const next = [...formData.items];
@@ -450,6 +552,13 @@ const InvoiceForm = () => {
       customerName: found?.label ?? "",
       currency: found?.baseCurrency || prev.currency,
       paymentTerms: found?.paymentTerms || prev.paymentTerms,
+      placeOfSupply:
+        found?.placeOfSupply ||
+        found?.place_of_supply ||
+        found?.state ||
+        found?.billing_state ||
+        prev.placeOfSupply ||
+        "",
     }));
   };
 
@@ -492,7 +601,6 @@ const InvoiceForm = () => {
     e?.preventDefault();
     if (submitting) return;
 
-    // client-side zod validation
     const errors = validateAll();
     const firstKey = Object.keys(errors)[0];
     if (firstKey) {
@@ -520,7 +628,6 @@ const InvoiceForm = () => {
       return;
     }
 
-    // ✅ Map backend validation errors (Laravel-style { errors: { field: [msg] } })
     const backendErrors =
       result.payload?.errors ?? result.payload?.data?.errors ?? null;
 
@@ -536,6 +643,7 @@ const InvoiceForm = () => {
         subject: "subject",
         discount: "discount",
         adjustment: "adjustment",
+        place_of_supply: "placeOfSupply",
         items: "items",
       };
 
@@ -553,7 +661,6 @@ const InvoiceForm = () => {
       return;
     }
 
-    // fallback: generic error message
     const fallback =
       typeof result.payload === "string"
         ? result.payload
@@ -770,6 +877,27 @@ const InvoiceForm = () => {
                 placeholder="Select or add salesperson"
               />
             </Field>
+
+            {/* Place of Supply */}
+            <Field label="Place of Supply">
+              {isUAE ? (
+                <SearchableSelect
+                  value={formData.placeOfSupply || ""}
+                  onChange={(val) => setField("placeOfSupply", val)}
+                  options={EMIRATE_OPTIONS}
+                  placeholder="Select emirate"
+                  clearable
+                />
+              ) : (
+                <input
+                  type="text"
+                  className={inputCls}
+                  placeholder="State / Province"
+                  value={formData.placeOfSupply}
+                  onChange={(e) => setField("placeOfSupply", e.target.value)}
+                />
+              )}
+            </Field>
           </div>
         </Card>
 
@@ -779,7 +907,7 @@ const InvoiceForm = () => {
           className="!py-0"
         >
           <div className="overflow-x-auto -mx-5 sm:-mx-6 px-5 sm:px-6">
-            <table className="w-full min-w-[850px] border-collapse text-xs md:text-[12.5px]">
+            <table className="w-full min-w-[950px] border-collapse text-xs md:text-[12.5px]">
               <thead>
                 <tr className="bg-gray-50 dark:bg-gray-700/50 border-y border-gray-200 dark:border-gray-700">
                   <th className="text-center text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 w-10">
@@ -797,8 +925,8 @@ const InvoiceForm = () => {
                   <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-24">
                     Currency
                   </th>
-                  <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-24">
-                    {taxLabel}
+                  <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-40">
+                    Taxes
                   </th>
                   <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-28">
                     Amount
@@ -875,17 +1003,41 @@ const InvoiceForm = () => {
                         clearable={false}
                       />
                     </td>
+
+                    {/* Taxes selector — mirrors the reference screenshot */}
                     <td className="py-3 px-3">
-                      <input
-                        type="number"
-                        min="0"
-                        className={numberInputCls}
-                        value={item.tax}
-                        onChange={(e) =>
-                          handleItemChange(index, "tax", Number(e.target.value))
-                        }
-                      />
+                      <div className="flex items-center gap-1.5">
+                        <div className="flex-1 min-w-0">
+                          <SearchableSelect
+                            value={item.taxType || "Exempt"}
+                            onChange={(val) =>
+                              handleItemChange(index, "taxType", val)
+                            }
+                            options={TAX_TYPE_OPTIONS}
+                            placeholder="Select taxes"
+                            clearable={false}
+                          />
+                        </div>
+                        {/* Custom % override (the "+" in the screenshot) */}
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          title="Custom tax %"
+                          placeholder="%"
+                          className="w-14 px-1.5 py-1.5 text-[11.5px] text-right bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-400 tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          value={item.tax || ""}
+                          onChange={(e) =>
+                            handleItemChange(
+                              index,
+                              "tax",
+                              Number(e.target.value) || 0,
+                            )
+                          }
+                        />
+                      </div>
                     </td>
+
                     <td className="text-right py-3 px-3 font-medium text-gray-800 dark:text-gray-100 tabular-nums">
                       {(
                         (Number(item.qty) || 0) * (Number(item.rate) || 0)
@@ -975,10 +1127,7 @@ const InvoiceForm = () => {
                   -{discountAmount.toFixed(2)}
                 </span>
               </div>
-              <SummaryRow
-                label={taxLabel.replace(" %", "")}
-                value={taxTotal.toFixed(2)}
-              />
+              <SummaryRow label={taxLabel} value={taxTotal.toFixed(2)} />
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <span className="text-gray-600 dark:text-gray-300">

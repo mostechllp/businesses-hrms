@@ -14,7 +14,6 @@ import {
   Trash2,
   Info,
   ChevronRight,
-  Sparkles,
   Loader2,
   UserPlus,
 } from "lucide-react";
@@ -94,8 +93,13 @@ const ProjectForm = () => {
       ? selectedProject
       : null) || projects.find((p) => String(p.id) === String(id));
 
-      const defaultCurrency =
-  useSelector((s) => s.settings?.regional?.currency) || "AED";
+  // Currency strictly from settings (fallback to AED)
+  const defaultCurrency =
+    useSelector(
+      (s) =>
+        s.settings?.regional?.currency ||
+        s.settings?.workingHours?.default_currency,
+    ) || "AED";
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
@@ -349,7 +353,7 @@ const ProjectForm = () => {
 
   /* ---------- option lists for SearchableSelect ---------- */
 
-  // Customers — base from API + any newly-created one
+  // Customers — strictly from API + newly-created one
   const customerOptions = useMemo(() => {
     const base = (formOptions.customers || []).map((c) => ({
       value: String(c.value),
@@ -367,8 +371,8 @@ const ProjectForm = () => {
 
     const all = [...base, ...extras];
 
-    // Fallback: keep the currently-selected customer selectable if options
-    // haven't arrived yet.
+    // Keep the currently-selected customer selectable if options haven't
+    // arrived yet (edit mode).
     if (all.length === 0 && formData.customerName) {
       return [
         {
@@ -385,22 +389,10 @@ const ProjectForm = () => {
     formData.customerName,
   ]);
 
-  // Billing methods — keep API list when available, fallback to defaults
+  // Billing methods — strictly from API, no hardcoded defaults
   const billingOptions = useMemo(() => {
     const api = formOptions.billingMethods || [];
-    const raw =
-      api.length > 0
-        ? api
-        : [
-            {
-              value: "Hourly Rate Per Project",
-              label: "Hourly rate per project",
-            },
-            { value: "Fixed Cost", label: "Fixed cost" },
-            { value: "Hourly Rate Per Task", label: "Hourly rate per task" },
-            { value: "Hourly Rate Per Staff", label: "Hourly rate per staff" },
-          ];
-    return raw.map((opt) =>
+    return api.map((opt) =>
       typeof opt === "string"
         ? { value: opt, label: opt }
         : {
@@ -514,7 +506,7 @@ const ProjectForm = () => {
                     }
                     loading={optionsLoading}
                     searchPlaceholder="Search customers…"
-                    emptyMessage="No customers found"
+                    emptyMessage="No customers found — create one first."
                     clearable={false}
                   />
                 </div>
@@ -535,9 +527,13 @@ const ProjectForm = () => {
                 value={formData.billingMethod}
                 onChange={(v) => setField("billingMethod", v)}
                 options={billingOptions}
-                placeholder="Select method…"
+                placeholder={
+                  billingOptions.length === 0
+                    ? "No billing methods available"
+                    : "Select method…"
+                }
                 searchPlaceholder="Search billing methods…"
-                emptyMessage="No methods available"
+                emptyMessage="No billing methods found — create one first."
                 clearable={false}
               />
             </Field>

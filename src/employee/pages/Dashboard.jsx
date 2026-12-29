@@ -169,31 +169,20 @@ const Dashboard = () => {
     Intl.DateTimeFormat().resolvedOptions().timeZone ||
     "Asia/Dubai";
 
-  // Status evaluated from /api/employee/punch-status
-  const isPunchedInFromStatus = punchStatus?.is_punched_in;
-  const isPunchedOutFromStatus = punchStatus?.is_punched_out;
-  const canPunchInFromStatus = punchStatus?.can_punch_in;
-
   const rawPunchIn =
     punchStatus?.raw_punch_in || todayAttendance?.raw_punch_in || null;
 
   // Fix: Only consider punched in if not punched out and status or todayAttendance says punched in
   const isActuallyPunchedIn =
-    !isPunchedOutFromStatus &&
-    (isPunchedInFromStatus === true ||
-      (todayAttendance.punched_in === true &&
-        (todayAttendance.punched_out !== true ||
-          todayAttendance.punch_out_time === "--")));
+    todayAttendance.punched_in === true &&
+    (todayAttendance.punched_out !== true ||
+      todayAttendance.punch_out_time === "--");
 
   // Late-approval workflow removed: the timer should always run while punched in.
   const showTimer = isActuallyPunchedIn || hasLeaveToday;
 
   const punchInTimeFromApi =
     punchStatus?.punch_in_time || todayAttendance.punch_in_time;
-  const canPunch =
-    canPunchInFromStatus !== undefined
-      ? canPunchInFromStatus
-      : (dashboardData?.can_punch ?? true);
 
   const [currentTime, setCurrentTime] = useState("");
   const [currentDate, setCurrentDate] = useState("");
@@ -289,9 +278,9 @@ const Dashboard = () => {
   };
 
   // Show toast notification
-  const showToastMessage = (message, type = "success") => {
+  const showToastMessage = (message, type = "success", duration = 3000) => {
     setToast({ message, type });
-    setTimeout(() => setToast(null), 3000);
+    setTimeout(() => setToast(null), duration);
   };
 
   // Fetch dashboard data on component mount
@@ -389,9 +378,15 @@ const Dashboard = () => {
       setIsSubmitting(false);
 
       if (punchIn.fulfilled.match(result)) {
+        const isLatePending =
+          result.payload?.approval_status === "pending" ||
+          result.payload?.is_late === true;
+
         showToastMessage(
-          "Punched in successfully with location verification!",
-          "success",
+          result.payload?.message ||
+            "Punched in successfully with location verification!",
+          isLatePending ? "warning" : "success",
+          6000,
         );
         await Promise.all([
           dispatch(fetchDashboardData()),
@@ -403,7 +398,7 @@ const Dashboard = () => {
           typeof payload === "string"
             ? payload
             : payload?.message || "Punch in failed";
-        showToastMessage(errorMsg, "error");
+        showToastMessage(errorMsg, "error", 6000);
       }
     } else if (punchOutData) {
       const result = await dispatch(
@@ -449,11 +444,6 @@ const Dashboard = () => {
           "You have applied for leave today. Punch-in is not permitted.",
           "info",
         );
-        return;
-      }
-
-      if (!canPunch) {
-        showToastMessage("You cannot punch in at this time", "error");
         return;
       }
       setPunchType("punch-in");
@@ -1029,7 +1019,6 @@ const Dashboard = () => {
   const isButtonDisabled = () => {
     if (loading || isSubmitting || punchStatusLoading) return true;
     if (hasLeaveToday && !isActuallyPunchedIn) return true;
-    if (!isActuallyPunchedIn && !canPunch) return true;
     return false;
   };
 
@@ -1056,8 +1045,7 @@ const Dashboard = () => {
   };
 
   const statusDisplay = getStatusDisplay();
-  const displayPunchTime =
-    punchInTimeFromApi || todayAttendance.punch_in_time;
+  const displayPunchTime = punchInTimeFromApi || todayAttendance.punch_in_time;
 
   // Update duration every second when punched in and timer is active
   useEffect(() => {
@@ -2226,11 +2214,21 @@ const Dashboard = () => {
       {toast && (
         <div
           className={`fixed bottom-6 right-6 bg-[var(--surface)] text-[var(--text)] py-3 px-5 rounded-full text-sm font-medium shadow-lg border-l-4 z-50 flex items-center gap-2 animate-slide-up ${
-            toast.type === "success" ? "border-green-500" : "border-red-500"
+            toast.type === "success"
+              ? "border-green-500"
+              : toast.type === "warning"
+                ? "border-amber-500"
+                : "border-red-500"
           }`}
         >
           <i
-            className={`fas ${toast.type === "success" ? "fa-check-circle" : "fa-exclamation-circle"} ${toast.type === "success" ? "text-green-500" : "text-red-500"}`}
+            className={`fas ${
+              toast.type === "success"
+                ? "fa-check-circle text-green-500"
+                : toast.type === "warning"
+                  ? "fa-exclamation-triangle text-amber-500"
+                  : "fa-exclamation-circle text-red-500"
+            }`}
           ></i>
           {toast.message}
         </div>

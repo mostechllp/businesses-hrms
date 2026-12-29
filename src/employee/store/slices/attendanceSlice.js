@@ -175,7 +175,14 @@ export const punchIn = createAsyncThunk(
           punch_in_latitude: data.punch_in_latitude,
           punch_in_longitude: data.punch_in_longitude,
           punch_in_address: data.punch_in_address,
-          message: response.data?.message || "Punched in successfully.",
+          // IMPORTANT: use the API's top-level `message` (late approval notice etc.)
+          message:
+            response.data?.message ||
+            data?.message ||
+            "Punched in successfully.",
+          is_late: data?.is_late,
+          approval_status: data?.approval_status,
+          show_timer: data?.show_timer,
           raw: data,
         };
       } else {
@@ -424,7 +431,7 @@ const attendanceSlice = createSlice({
           ...(state.punchStatus || {}),
           is_punched_in: true,
           is_punched_out: false,
-          can_punch_in: false,
+          // can_punch_in: false,  <-- remove this
           punch_in_time:
             action.payload.punch_in_time || action.payload.punch_in,
           raw_punch_in: action.payload.raw_punch_in,

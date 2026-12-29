@@ -24,17 +24,30 @@ import DateInput from "../../common/DateInput";
 import TransactionNumberSettingsModal from "../common/TransactionNumberSettingsModal";
 import { useDefaultCurrency } from "../../../hooks/useDefaultCurrency";
 
+/* ---------- tax options (mirrors InvoiceForm / BillForm / CreditNoteForm) ---------- */
+const TAX_TYPE_OPTIONS = [
+  { value: "Exempt", label: "Exempt", rate: 0 },
+  { value: "Out of Scope", label: "Out of Scope", rate: 0 },
+  { value: "Output Tax", label: "Output Tax", rate: 5 },
+  { value: "Zero Rated Tax", label: "Zero Rated Tax", rate: 0 },
+];
+
+const getTaxRateFromType = (type) => {
+  const found = TAX_TYPE_OPTIONS.find((o) => o.value === type);
+  return found ? found.rate : 0;
+};
+
 /* ---------- helpers ---------- */
 
 const getTaxLabel = (currency) => {
   switch (currency) {
     case "INR":
-      return "GST %";
+      return "GST";
     case "AED":
     case "SAR":
-      return "VAT %";
+      return "VAT";
     default:
-      return "Tax %";
+      return "Tax";
   }
 };
 
@@ -53,6 +66,7 @@ const emptyItem = (defaultCurrency = "") => ({
   rate: 0,
   currency: defaultCurrency,
   tax: 0,
+  taxType: "Exempt",
 });
 
 /**
@@ -146,12 +160,12 @@ const DeliveryChallanForm = () => {
   });
 
   const { currencies, defaultCurrency } = useDefaultCurrency(
-  formOptions.currencies,
-  [
-    selectedChallan?.currency,
-    ...(selectedChallan?.items || []).map((i) => i.currency),
-  ],
-);
+    formOptions.currencies,
+    [
+      selectedChallan?.currency,
+      ...(selectedChallan?.items || []).map((i) => i.currency),
+    ],
+  );
 
   const [formData, setFormData] = useState({
     challanNumber: "",
@@ -243,16 +257,23 @@ const DeliveryChallanForm = () => {
         terms: selectedChallan.terms ?? formOptions.default_terms ?? "",
         items:
           selectedChallan.items && selectedChallan.items.length > 0
-            ? selectedChallan.items.map((it, i) => ({
-                id: it.id ?? `item-${Date.now()}-${i}`,
-                itemId: it.itemId ?? null,
-                name: it.name || "",
-                description: it.description || "",
-                qty: Number(it.qty) || 0,
-                rate: Number(it.rate) || 0,
-                currency: it.currency || defaultCurrency,
-                tax: Number(it.tax) || 0,
-              }))
+            ? selectedChallan.items.map((it, i) => {
+                const taxType =
+                  it.taxType ??
+                  it.tax_type ??
+                  (Number(it.tax ?? it.tax_rate) > 0 ? "Output Tax" : "Exempt");
+                return {
+                  id: it.id ?? `item-${Date.now()}-${i}`,
+                  itemId: it.itemId ?? null,
+                  name: it.name || "",
+                  description: it.description || "",
+                  qty: Number(it.qty) || 0,
+                  rate: Number(it.rate) || 0,
+                  currency: it.currency || defaultCurrency,
+                  tax: Number(it.tax ?? it.tax_rate) || 0,
+                  taxType,
+                };
+              })
             : [emptyItem(defaultCurrency)],
       });
       const { prefix, nextNumber } = splitTransactionNumber(
@@ -388,6 +409,7 @@ const DeliveryChallanForm = () => {
         description: current.description || newOpt.description,
         currency: newOpt.currency || prev.currency,
         tax: newOpt.tax,
+        taxType: newOpt.tax > 0 ? "Output Tax" : "Exempt",
       };
       return { ...prev, items };
     });
@@ -429,7 +451,6 @@ const DeliveryChallanForm = () => {
 
   /* ---- merged option lists ---- */
 
-  // Customers: base from formOptions + any newly-created one
   const customerOptions = useMemo(() => {
     const base = Array.isArray(formOptions.customers)
       ? formOptions.customers.map((c) => ({
@@ -449,7 +470,6 @@ const DeliveryChallanForm = () => {
     label: t,
   }));
 
-  // Items: base from formOptions + any newly-created ones, keeping rate/desc/tax/currency
   const itemOptions = useMemo(() => {
     const base = Array.isArray(formOptions.items)
       ? formOptions.items.map((it) =>
@@ -495,7 +515,6 @@ const DeliveryChallanForm = () => {
 
   /* ---- item handlers ---- */
 
-  // Resolve the selection against the merged itemOptions (so new items work too)
   const handleItemSelect = (index, val) => {
     const match = itemOptions.find(
       (it) => String(it.value ?? it.id ?? it.name) === String(val),
@@ -509,14 +528,10 @@ const DeliveryChallanForm = () => {
             name: match.label ?? match.name ?? "",
             rate: Number(match.rate) || 0,
             description:
-              match.description ||
-              items[index].description ||
-              "",
-            currency:
-              match.currency ||
-              prev.currency ||
-              defaultCurrency,
+              match.description || items[index].description || "",
+            currency: match.currency || prev.currency || defaultCurrency,
             tax: Number(match.tax) || 0,
+            taxType: Number(match.tax) > 0 ? "Output Tax" : "Exempt",
           }
         : { ...items[index], itemId: null, name: "" };
       return { ...prev, items };
@@ -526,6 +541,12 @@ const DeliveryChallanForm = () => {
   const handleItemChange = (index, field, value) => {
     const next = [...formData.items];
     next[index] = { ...next[index], [field]: value };
+
+    // Auto-set default rate when the tax type changes
+    if (field === "taxType") {
+      next[index].tax = getTaxRateFromType(value);
+    }
+
     setField("items", next);
   };
 
@@ -749,14 +770,14 @@ const DeliveryChallanForm = () => {
           </div>
         </Card>
 
-        {/* ---- Line items (Quote-style) ---- */}
+        {/* ---- Line items ---- */}
         <Card
           title="Line items"
           description="Goods moving under this challan"
           className="!py-0"
         >
           <div className="overflow-x-auto -mx-5 sm:-mx-6 px-5 sm:px-6">
-            <table className="w-full min-w-[900px] border-collapse text-xs md:text-[12.5px]">
+            <table className="w-full min-w-[1000px] border-collapse text-xs md:text-[12.5px]">
               <thead>
                 <tr className="bg-gray-50 dark:bg-gray-700/50 border-y border-gray-200 dark:border-gray-700">
                   <th className="text-center text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 w-10">
@@ -774,8 +795,8 @@ const DeliveryChallanForm = () => {
                   <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-28">
                     Currency
                   </th>
-                  <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-24">
-                    {taxLabel}
+                  <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-40">
+                    Taxes
                   </th>
                   <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-32">
                     Amount
@@ -794,7 +815,6 @@ const DeliveryChallanForm = () => {
                       {index + 1}
                     </td>
 
-                    {/* Item + description — same pattern as Quote */}
                     <td className="py-3 px-3">
                       <SearchableSelect
                         value={item.itemId ?? ""}
@@ -862,20 +882,37 @@ const DeliveryChallanForm = () => {
                       />
                     </td>
 
+                    {/* Taxes dropdown + custom % — mirrors InvoiceForm / BillForm / CreditNoteForm */}
                     <td className="py-3 px-3">
-                      <input
-                        type="number"
-                        min="0"
-                        className={numberInputCls}
-                        value={item.tax}
-                        onChange={(e) =>
-                          handleItemChange(
-                            index,
-                            "tax",
-                            Number(e.target.value),
-                          )
-                        }
-                      />
+                      <div className="flex items-center gap-1.5">
+                        <div className="flex-1 min-w-0">
+                          <SearchableSelect
+                            value={item.taxType || "Exempt"}
+                            onChange={(val) =>
+                              handleItemChange(index, "taxType", val)
+                            }
+                            options={TAX_TYPE_OPTIONS}
+                            placeholder="Select taxes"
+                            clearable={false}
+                          />
+                        </div>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          title="Custom tax %"
+                          placeholder="%"
+                          className="w-14 px-1.5 py-1.5 text-[11.5px] text-right bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-400 tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          value={item.tax || ""}
+                          onChange={(e) =>
+                            handleItemChange(
+                              index,
+                              "tax",
+                              Number(e.target.value) || 0,
+                            )
+                          }
+                        />
+                      </div>
                     </td>
 
                     <td className="text-right py-3 px-3 font-medium text-gray-800 dark:text-gray-100 tabular-nums">
@@ -941,10 +978,7 @@ const DeliveryChallanForm = () => {
           <Card title="Summary" className="h-fit">
             <div className="space-y-3 text-xs md:text-[12.5px]">
               <SummaryRow label="Subtotal" value={subtotal.toFixed(2)} />
-              <SummaryRow
-                label={taxLabel.replace(" %", "")}
-                value={taxTotal.toFixed(2)}
-              />
+              <SummaryRow label={taxLabel} value={taxTotal.toFixed(2)} />
               <div className="border-t border-gray-200 dark:border-gray-700 pt-3 mt-1 flex items-baseline justify-between">
                 <span className="text-xs font-semibold text-gray-800 dark:text-gray-100">
                   Total ({primaryCurrency})
@@ -987,7 +1021,7 @@ const DeliveryChallanForm = () => {
         </div>
       </form>
 
-      {/* Number settings modal — same wiring as QuoteForm */}
+      {/* Number settings modal */}
       <TransactionNumberSettingsModal
         isOpen={isNumberSettingsOpen}
         onClose={() => setIsNumberSettingsOpen(false)}

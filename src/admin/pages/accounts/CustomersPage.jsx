@@ -36,6 +36,7 @@ import {
   Paperclip,
   ExternalLink,
   RefreshCw,
+  Smartphone,
 } from "lucide-react";
 import ConfirmModal from "../../components/common/ConfirmModal";
 import CustomizeColumnsModal from "../../../components/common/CustomizeColumnsModal";
@@ -44,6 +45,7 @@ import ExportModal from "../../../components/common/ExportModal";
 import ImportModal from "../../../components/common/ImportModal";
 import { showToast } from "../../../components/common/Toast";
 import { useDefaultCurrency } from "../../hooks/useDefaultCurrency";
+import { FiPhoneCall } from "react-icons/fi";
 
 /* ---------- primitives ---------- */
 const Card = ({ children, className = "" }) => (
@@ -137,6 +139,26 @@ const getVal = (obj, camel, snake) => {
   return obj[camel] !== undefined ? obj[camel] : obj[snake];
 };
 
+const getCustomerAddress = (customer, kind) => {
+  if (!customer) return null;
+  const nested = customer[`${kind}Address`] ?? customer[`${kind}_address`];
+  if (nested && typeof nested === "object") return nested;
+
+  const prefix = `${kind}_`;
+  const flat = {
+    attention: customer[`${prefix}attention`],
+    country: customer[`${prefix}country`],
+    street1: customer[`${prefix}street1`],
+    street2: customer[`${prefix}street2`],
+    city: customer[`${prefix}city`],
+    state: customer[`${prefix}state`],
+    pinCode: customer[`${prefix}pin_code`],
+    phone: customer[`${prefix}phone`],
+    fax: customer[`${prefix}fax`],
+  };
+  return Object.values(flat).some((v) => v) ? flat : null;
+};
+
 const formatDate = (dateStr) => {
   if (!dateStr) return "";
   return new Date(dateStr).toLocaleDateString("en-GB", {
@@ -224,16 +246,13 @@ const CustomersPage = () => {
 
   const { user } = useSelector((s) => s.auth);
 
-  const {
-  defaultCurrency,
-  currencies: currencyOptions,
-} = useDefaultCurrency(
-  formOptions?.currencies || [],
-  [
-    selectedCustomer?.baseCurrency ?? selectedCustomer?.base_currency,
-    ...customers.map((c) => c.baseCurrency ?? c.base_currency),
-  ],
-);
+  const { defaultCurrency, currencies: currencyOptions } = useDefaultCurrency(
+    formOptions?.currencies || [],
+    [
+      selectedCustomer?.baseCurrency ?? selectedCustomer?.base_currency,
+      ...customers.map((c) => c.baseCurrency ?? c.base_currency),
+    ],
+  );
 
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -363,9 +382,7 @@ const CustomersPage = () => {
     setIsDrawerOpen(true);
     setActiveTab("overview");
     setAttachmentsOpen(false);
-    if (selectedCustomer?.id !== customer.id) {
-      await dispatch(fetchCustomerById(customer.id));
-    }
+    await dispatch(fetchCustomerById(customer.id));
   };
 
   const handleDeleteConfirm = async () => {
@@ -463,16 +480,16 @@ const CustomersPage = () => {
 
   const totalCustomers = pagination?.total ?? customers.length;
 
- const availableCurrencies = currencyOptions
-  .map((c) => c.value)
-  .filter(Boolean);
+  const availableCurrencies = currencyOptions
+    .map((c) => c.value)
+    .filter(Boolean);
 
   const hasActiveFilters =
     filters.hasCompany !== "all" ||
     filters.portalAccess !== "all" ||
     filters.currency !== "all";
 
- const defaultSymbol = getCurrencySymbol(defaultCurrency);
+  const defaultSymbol = getCurrencySymbol(defaultCurrency);
   const totalBalance = customers.reduce(
     (s, c) => s + (c.openingBalance || c.opening_balance || 0),
     0,
@@ -745,6 +762,10 @@ const CustomersPage = () => {
                       const balance =
                         getVal(customer, "openingBalance", "opening_balance") ||
                         0;
+                      const unusedCredits =
+                        Number(
+                          getVal(customer, "unusedCredits", "unused_credits"),
+                        ) || 0;
                       const source = customer.source || "Direct";
                       const fName = getVal(customer, "firstName", "first_name");
                       const lName = getVal(customer, "lastName", "last_name");
@@ -819,7 +840,12 @@ const CustomersPage = () => {
                               </>
                             );
                           case "unusedCredits":
-                            return <>{getCurrencySymbol(curr)}0.00</>;
+                            return (
+                              <>
+                                {getCurrencySymbol(curr)}
+                                {unusedCredits.toFixed(2)}
+                              </>
+                            );
                           case "source":
                             return source;
                           case "firstName":
@@ -1170,7 +1196,7 @@ const CustomersPage = () => {
                               "display_name",
                             )?.charAt(0) || "C"}
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <h3 className="text-base font-semibold text-gray-800 dark:text-gray-100">
                               {getVal(
                                 selectedCustomer,
@@ -1193,6 +1219,42 @@ const CustomersPage = () => {
                             )}
                           </div>
                         </div>
+
+                        {/* Primary contact — email / phone / mobile */}
+                        <div className="space-y-1 mt-2">
+                          {selectedCustomer.email && (
+                            <div className="flex items-center gap-1.5 text-gray-500 text-xs">
+                              <Mail size={11} className="shrink-0" />
+                              <span className="truncate">
+                                {selectedCustomer.email}
+                              </span>
+                            </div>
+                          )}
+                          {getVal(
+                            selectedCustomer,
+                            "workPhone",
+                            "work_phone",
+                          ) && (
+                            <div className="flex items-center gap-1.5 text-gray-500 text-xs">
+                              <Phone size={11} className="shrink-0" />
+                              <span className="truncate">
+                                {getVal(
+                                  selectedCustomer,
+                                  "workPhone",
+                                  "work_phone",
+                                )}
+                              </span>
+                            </div>
+                          )}
+                          {selectedCustomer.mobile && (
+                            <div className="flex items-center gap-1.5 text-gray-500 text-xs">
+                              <Phone size={11} className="shrink-0" />
+                              <span className="truncate">
+                                {selectedCustomer.mobile}
+                              </span>
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       {/* Address */}
@@ -1202,145 +1264,51 @@ const CustomersPage = () => {
                         </div>
 
                         <div className="space-y-4 text-sm text-gray-700 dark:text-gray-300">
-                          <div>
-                            <p className="text-xs font-semibold text-gray-500 mb-1">
-                              Billing Address
-                            </p>
-                            {getVal(
+                          {["billing", "shipping"].map((kind) => {
+                            const addr = getCustomerAddress(
                               selectedCustomer,
-                              "billingAddress",
-                              "billing_address",
-                            ) ? (
-                              <div className="leading-relaxed">
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "billingAddress",
-                                      "billing_address",
-                                    )?.attention
-                                  }
+                              kind,
+                            );
+                            const label =
+                              kind === "billing"
+                                ? "Billing Address"
+                                : "Shipping Address";
+                            return (
+                              <div key={kind}>
+                                <p className="text-xs font-semibold text-gray-500 mb-1">
+                                  {label}
                                 </p>
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "billingAddress",
-                                      "billing_address",
-                                    )?.street1
-                                  }
-                                </p>
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "billingAddress",
-                                      "billing_address",
-                                    )?.street2
-                                  }
-                                </p>
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "billingAddress",
-                                      "billing_address",
-                                    )?.city
-                                  }{" "}
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "billingAddress",
-                                      "billing_address",
-                                    )?.state
-                                  }
-                                </p>
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "billingAddress",
-                                      "billing_address",
-                                    )?.country
-                                  }
-                                </p>
+                                {addr ? (
+                                  <div className="leading-relaxed">
+                                    {addr.attention && <p>{addr.attention}</p>}
+                                    {addr.street1 && <p>{addr.street1}</p>}
+                                    {addr.street2 && <p>{addr.street2}</p>}
+                                    {(addr.city || addr.state) && (
+                                      <p>
+                                        {addr.city} {addr.state}
+                                      </p>
+                                    )}
+                                    {addr.country && <p>{addr.country}</p>}
+                                    {addr.pinCode && <p>{addr.pinCode}</p>}
+                                    {addr.phone && (
+                                      <p className="text-gray-500">
+                                        {addr.phone}
+                                      </p>
+                                    )}
+                                    {addr.fax && (
+                                      <p className="text-gray-500">
+                                        Fax: {addr.fax}
+                                      </p>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <p className="text-gray-400">
+                                    No {kind} address
+                                  </p>
+                                )}
                               </div>
-                            ) : (
-                              <p className="text-gray-400">
-                                No billing address
-                              </p>
-                            )}
-                          </div>
-
-                          <div>
-                            <p className="text-xs font-semibold text-gray-500 mb-1">
-                              Shipping Address
-                            </p>
-                            {getVal(
-                              selectedCustomer,
-                              "shippingAddress",
-                              "shipping_address",
-                            ) ? (
-                              <div className="leading-relaxed">
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "shippingAddress",
-                                      "shipping_address",
-                                    )?.attention
-                                  }
-                                </p>
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "shippingAddress",
-                                      "shipping_address",
-                                    )?.street1
-                                  }
-                                </p>
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "shippingAddress",
-                                      "shipping_address",
-                                    )?.street2
-                                  }
-                                </p>
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "shippingAddress",
-                                      "shipping_address",
-                                    )?.city
-                                  }{" "}
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "shippingAddress",
-                                      "shipping_address",
-                                    )?.state
-                                  }
-                                </p>
-                                <p>
-                                  {
-                                    getVal(
-                                      selectedCustomer,
-                                      "shippingAddress",
-                                      "shipping_address",
-                                    )?.country
-                                  }
-                                </p>
-                              </div>
-                            ) : (
-                              <p className="text-gray-400">
-                                No shipping address
-                              </p>
-                            )}
-                          </div>
+                            );
+                          })}
                         </div>
                       </div>
 
@@ -1408,11 +1376,28 @@ const CustomersPage = () => {
                                     <span className="truncate">{cp.email}</span>
                                   </div>
                                 )}
+                                {/* Work Phone */}
                                 {(cp.work_phone || cp.workPhone) && (
                                   <div className="flex items-center gap-1.5 text-gray-500 text-xs mt-0.5">
                                     <Phone size={11} className="shrink-0" />
                                     <span className="truncate">
+                                      <span className="text-gray-400">
+                                        Work Phone:
+                                      </span>{" "}
                                       {cp.work_phone || cp.workPhone}
+                                    </span>
+                                  </div>
+                                )}
+
+                                {/* Mobile */}
+                                {cp.mobile && (
+                                  <div className="flex items-center gap-1.5 text-gray-500 text-xs mt-0.5">
+                                    <Smartphone size={11} className="shrink-0" />
+                                    <span className="truncate">
+                                      <span className="text-gray-400">
+                                        Mobile:
+                                      </span>{" "}
+                                      {cp.mobile}
                                     </span>
                                   </div>
                                 )}
@@ -1463,10 +1448,34 @@ const CustomersPage = () => {
                             PAN
                           </div>
                           <div className="col-span-2">
+                            {getVal(selectedCustomer, "pan", "pan") ||
+                              getVal(
+                                selectedCustomer,
+                                "gstinPan",
+                                "gstin_pan",
+                              ) ||
+                              "—"}
+                          </div>
+
+                          <div className="text-gray-500 text-xs col-span-1">
+                            Payment Terms
+                          </div>
+                          <div className="col-span-2">
                             {getVal(
                               selectedCustomer,
-                              "gstinPan",
-                              "gstin_pan",
+                              "paymentTerms",
+                              "payment_terms",
+                            ) || "—"}
+                          </div>
+
+                          <div className="text-gray-500 text-xs col-span-1">
+                            Receivable Account
+                          </div>
+                          <div className="col-span-2">
+                            {getVal(
+                              selectedCustomer,
+                              "receivableAccount",
+                              "receivable_account",
                             ) || "—"}
                           </div>
 
@@ -1488,8 +1497,28 @@ const CustomersPage = () => {
                           <div className="text-gray-500 text-xs col-span-1">
                             Customer Language
                           </div>
-                          <div className="col-span-2">English</div>
+                          <div className="col-span-2">
+                            {selectedCustomer.language || "English"}
+                          </div>
+
+                          <div className="text-gray-500 text-xs col-span-1">
+                            Source
+                          </div>
+                          <div className="col-span-2">
+                            {selectedCustomer.source || "—"}
+                          </div>
                         </div>
+
+                        {selectedCustomer.remarks && (
+                          <div className="mt-4">
+                            <p className="text-gray-500 text-xs mb-1">
+                              Remarks
+                            </p>
+                            <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
+                              {selectedCustomer.remarks}
+                            </p>
+                          </div>
+                        )}
                       </div>
 
                       {/* Receivables */}
@@ -1548,7 +1577,22 @@ const CustomersPage = () => {
                                   ).toFixed(2)}
                                 </td>
                                 <td className="px-3 py-2 text-right text-gray-800 dark:text-gray-200">
-                                  0.00
+                                  {getCurrencySymbol(
+                                    getVal(
+                                      selectedCustomer,
+                                      "baseCurrency",
+                                      "base_currency",
+                                    ),
+                                  )}
+                                  {(
+                                    Number(
+                                      getVal(
+                                        selectedCustomer,
+                                        "unusedCredits",
+                                        "unused_credits",
+                                      ),
+                                    ) || 0
+                                  ).toFixed(2)}
                                 </td>
                               </tr>
                             </tbody>
@@ -1589,6 +1633,26 @@ const CustomersPage = () => {
                           </div>
                           <div className="col-span-2">
                             {selectedCustomer.creator?.username || "System"}
+                          </div>
+
+                          <div className="text-gray-500 text-xs col-span-1">
+                            Updated On
+                          </div>
+                          <div className="col-span-2">
+                            {formatDate(
+                              getVal(
+                                selectedCustomer,
+                                "updatedAt",
+                                "updated_at",
+                              ),
+                            ) || "—"}
+                          </div>
+
+                          <div className="text-gray-500 text-xs col-span-1">
+                            Updated By
+                          </div>
+                          <div className="col-span-2">
+                            {selectedCustomer.updater?.username || "—"}
                           </div>
                         </div>
                       </div>
@@ -1725,61 +1789,23 @@ const CustomersPage = () => {
                             )}
                           </p>
                           <div className="text-xs text-gray-600 dark:text-gray-400 mt-1 leading-relaxed">
-                            {getVal(
-                              selectedCustomer,
-                              "billingAddress",
-                              "billing_address",
-                            )?.street1 && (
-                              <p>
-                                {
-                                  getVal(
-                                    selectedCustomer,
-                                    "billingAddress",
-                                    "billing_address",
-                                  )?.street1
-                                }
-                              </p>
-                            )}
-                            {getVal(
-                              selectedCustomer,
-                              "billingAddress",
-                              "billing_address",
-                            )?.street2 && (
-                              <p>
-                                {
-                                  getVal(
-                                    selectedCustomer,
-                                    "billingAddress",
-                                    "billing_address",
-                                  )?.street2
-                                }
-                              </p>
-                            )}
-                            <p>
-                              {
-                                getVal(
-                                  selectedCustomer,
-                                  "billingAddress",
-                                  "billing_address",
-                                )?.city
-                              }{" "}
-                              {
-                                getVal(
-                                  selectedCustomer,
-                                  "billingAddress",
-                                  "billing_address",
-                                )?.state
-                              }
-                            </p>
-                            <p>
-                              {
-                                getVal(
-                                  selectedCustomer,
-                                  "billingAddress",
-                                  "billing_address",
-                                )?.country
-                              }
-                            </p>
+                            {(() => {
+                              const ba = getCustomerAddress(
+                                selectedCustomer,
+                                "billing",
+                              );
+                              if (!ba) return null;
+                              return (
+                                <>
+                                  {ba.street1 && <p>{ba.street1}</p>}
+                                  {ba.street2 && <p>{ba.street2}</p>}
+                                  <p>
+                                    {ba.city} {ba.state}
+                                  </p>
+                                  <p>{ba.country}</p>
+                                </>
+                              );
+                            })()}
                           </div>
                         </div>
                         <div className="text-right">
