@@ -43,6 +43,7 @@ import CustomizeColumnsModal from "../../../components/common/CustomizeColumnsMo
 import ContactPersonModal from "../../components/accounts/customers/ContactPersonModal";
 import ExportModal from "../../../components/common/ExportModal";
 import ImportModal from "../../../components/common/ImportModal";
+import Pagination from "../../components/common/Paginations";
 import { showToast } from "../../../components/common/Toast";
 import { useDefaultCurrency } from "../../hooks/useDefaultCurrency";
 import { FiPhoneCall } from "react-icons/fi";
@@ -118,6 +119,8 @@ const SORT_OPTIONS = [
   { value: "balance_desc", label: "Highest Balance" },
   { value: "balance_asc", label: "Lowest Balance" },
 ];
+
+const PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100];
 
 const getCurrencySymbol = (currencyString) => {
   if (!currencyString) return "";
@@ -323,7 +326,7 @@ const CustomersPage = () => {
   });
   const [sortBy, setSortBy] = useState("name_asc");
   const [page, setPage] = useState(1);
-  const [pageSize] = useState(25);
+  const [pageSize, setPageSize] = useState(10);
 
   const attachments = selectedCustomer?.attachments || [];
 
@@ -342,7 +345,7 @@ const CustomersPage = () => {
     return () => document.removeEventListener("mousedown", handler);
   }, [attachmentsOpen]);
 
-  /* ---- fetch on mount + whenever page/search/filters change ---- */
+  /* ---- fetch on mount + whenever page/pageSize/search/filters change ---- */
   useEffect(() => {
     const params = { page, per_page: pageSize };
     if (searchQuery.trim()) params.search = searchQuery.trim();
@@ -497,6 +500,11 @@ const CustomersPage = () => {
 
   const visibleColumnCount =
     Object.values(visibleColumns).filter(Boolean).length + 1;
+
+  // Normalize pagination fields (supports camelCase & snake_case)
+  const currentPage = pagination?.currentPage ?? pagination?.current_page ?? page;
+  const lastPage = pagination?.lastPage ?? pagination?.last_page ?? 1;
+  const totalItems = pagination?.total ?? customers.length;
 
   return (
     <div className="w-full overflow-x-hidden px-2 md:px-4">
@@ -683,6 +691,27 @@ const CustomersPage = () => {
                   Clear Filters
                 </button>
               )}
+            </div>
+
+            {/* Page size selector */}
+            <div className="ml-auto flex items-center gap-2">
+              <span className="text-xs text-gray-500 hidden sm:inline">
+                Rows:
+              </span>
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPage(1);
+                  setPageSize(Number(e.target.value));
+                }}
+                className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-full px-3 py-1 text-xs text-gray-700 dark:text-gray-200 outline-none focus:border-green-400 cursor-pointer"
+              >
+                {PAGE_SIZE_OPTIONS.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
@@ -950,32 +979,15 @@ const CustomersPage = () => {
           </div>
 
           {/* Pagination */}
-          {pagination?.lastPage > 1 && (
-            <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-t border-gray-200 dark:border-gray-700">
-              <span className="text-xs text-gray-500">
-                Page {pagination.currentPage} of {pagination.lastPage} ·{" "}
-                {pagination.total} total
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  disabled={pagination.currentPage <= 1 || loading}
-                  onClick={() => setPage((p) => p - 1)}
-                  className="px-3 py-1.5 text-xs font-medium bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 dark:hover:bg-gray-700/50"
-                >
-                  Prev
-                </button>
-                <button
-                  disabled={
-                    pagination.currentPage >= pagination.lastPage || loading
-                  }
-                  onClick={() => setPage((p) => p + 1)}
-                  className="px-3 py-1.5 text-xs font-medium bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 dark:hover:bg-gray-700/50"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
-          )}
+          <div className="px-4 sm:px-5 py-3 border-t border-gray-200 dark:border-gray-700">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={lastPage}
+              onPageChange={(newPage) => setPage(newPage)}
+              totalItems={totalItems}
+              itemsPerPage={pageSize}
+            />
+          </div>
         </Card>
       )}
 

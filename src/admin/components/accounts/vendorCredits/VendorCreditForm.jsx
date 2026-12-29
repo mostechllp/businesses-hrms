@@ -30,6 +30,7 @@ import DateInput from "../../common/DateInput";
 import SearchableSelect from "../../../../components/common/SearchableSelect";
 import TransactionNumberSettingsModal from "../common/TransactionNumberSettingsModal";
 import { useDefaultCurrency } from "../../../hooks/useDefaultCurrency";
+import LineItemsTable from "../common/LineItemsTable";
 
 /* ---------- primitives ---------- */
 
@@ -144,7 +145,14 @@ const VendorCreditForm = () => {
     numberSettings: storeNumberSettings,
   } = useSelector((state) => state.vendorCredits);
 
-  
+  const accountOptions = useMemo(
+    () =>
+      (formOptions.itemAccounts || []).map((a) =>
+        typeof a === "string" ? { value: a, label: a } : a,
+      ),
+    [formOptions.itemAccounts],
+  );
+
   const existingCredit = useMemo(() => {
     if (!id) return null;
     if (selectedCredit && String(selectedCredit.id) === String(id)) {
@@ -153,13 +161,10 @@ const VendorCreditForm = () => {
     return vendorCredits.find((c) => String(c.id) === String(id)) || null;
   }, [id, selectedCredit, vendorCredits]);
 
-
-  
   const { currencies: currencyOptions, defaultCurrency } = useDefaultCurrency(
     formOptions.currencies,
     [existingCredit?.currency],
   );
-
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
@@ -908,136 +913,42 @@ const VendorCreditForm = () => {
             </div>
           </Card>
 
-          {/* ---- Line items ---- */}
           <Card
             title="Line items"
             description="Items being credited"
             className="!py-0"
           >
-            <div className="overflow-x-auto -mx-5 sm:-mx-6 px-5 sm:px-6">
-              <table className="w-full min-w-[800px] text-xs md:text-[12.5px] border-collapse">
-                <thead>
-                  <tr className="bg-gray-50 dark:bg-gray-700/50 border-y border-gray-200 dark:border-gray-700">
-                    <th className="text-center text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 w-10">
-                      #
-                    </th>
-                    <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3">
-                      Item
-                    </th>
-                    <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-48">
-                      Account
-                    </th>
-                    <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-24">
-                      Qty
-                    </th>
-                    <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-28">
-                      Rate
-                    </th>
-                    <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-28">
-                      Amount
-                    </th>
-                    <th className="w-10 py-2.5" />
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {formData.items.map((item, index) => (
-                    <tr
-                      key={item.id ?? index}
-                      className="align-top group border-b border-gray-200 dark:border-gray-700"
-                    >
-                      <td className="text-center py-3 text-gray-400 tabular-nums">
-                        {index + 1}
-                      </td>
-
-                      <td className="py-3 px-3">
-                        <SearchableSelect
-                          value={item.itemId ?? ""}
-                          onChange={(val) => handleItemSelect(index, val)}
-                          options={itemOptions}
-                          placeholder="Select item…"
-                          disabled={isClosed}
-                          onAddNew={() => handleCreateItem(index)}
-                          addNewLabel="Add new item"
-                        />
-                        <input
-                          type="text"
-                          placeholder="Description (optional)"
-                          className="w-full mt-1 px-2 py-1 text-[11.5px] bg-transparent border border-transparent hover:border-gray-200 dark:hover:border-gray-600 focus:border-green-400 focus:bg-white dark:focus:bg-gray-900 rounded-md text-gray-600 dark:text-gray-300 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500/20 transition"
-                          value={item.description}
-                          onChange={(e) =>
-                            handleItemChange(
-                              index,
-                              "description",
-                              e.target.value,
-                            )
-                          }
-                          disabled={isClosed}
-                        />
-                      </td>
-
-                      <td className="py-3 px-3">
-                        <SearchableSelect
-                          value={item.account}
-                          onChange={(val) =>
-                            handleItemChange(index, "account", val)
-                          }
-                          options={formOptions.itemAccounts}
-                          placeholder="Select account…"
-                          disabled={isClosed}
-                        />
-                      </td>
-
-                      {["quantity", "rate"].map((key) => (
-                        <td key={key} className="py-3 px-3">
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            className="w-full px-2 py-1.5 text-xs md:text-[12.5px] text-right bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/20 focus:border-green-400 transition tabular-nums"
-                            value={item[key]}
-                            onChange={(e) =>
-                              handleItemChange(index, key, e.target.value)
-                            }
-                            disabled={isClosed}
-                          />
-                        </td>
-                      ))}
-
-                      <td className="text-right py-3 px-3 font-medium text-gray-900 dark:text-gray-100 tabular-nums">
-                        {Number(item.amount || 0).toFixed(2)}
-                      </td>
-
-                      <td className="py-3 text-center">
-                        {formData.items.length > 1 && !isClosed && (
-                          <button
-                            type="button"
-                            onClick={() => removeItemRow(index)}
-                            className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors opacity-0 group-hover:opacity-100"
-                            title="Remove line"
-                            aria-label="Remove line"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {!isClosed && (
-              <div className="pt-3 pb-4 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={addItemRow}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs md:text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
-                >
-                  <Plus size={13} /> Add row
-                </button>
-              </div>
-            )}
+            <LineItemsTable
+              items={formData.items}
+              onChange={(next) =>
+                recalcAndSet((prev) => ({ ...prev, items: next }))
+              }
+              itemOptions={itemOptions}
+              accountOptions={accountOptions}
+              defaultCurrency={formData.currency || defaultCurrency}
+              emptyItem={() => ({
+                id: `${Date.now()}-${Math.random()}`,
+                itemId: null,
+                name: "",
+                description: "",
+                account: "",
+                quantity: 1,
+                rate: 0,
+                amount: 0,
+              })}
+              onAddNewItem={handleCreateItem}
+              showAccount
+              showCurrency={false}
+              showDiscount={false}
+              showTaxType={false}
+              qtyKey="quantity"
+              lineAmountFn={(it) =>
+                Math.max(0, Number(it.quantity) || 0) *
+                Math.max(0, Number(it.rate) || 0)
+              }
+              addButtonLabel="Add row"
+              disabled={isClosed}
+            />
           </Card>
 
           {/* ---- Notes & summary ---- */}
