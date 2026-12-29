@@ -12,6 +12,8 @@ import {
   updateContactPerson,
   deleteContactPerson,
   clearContactPersons,
+  fetchCustomerNumberPreferences,
+  saveCustomerNumberPreferences,
 } from "../../../store/slices/accounts/customersSlice";
 import {
   X,
@@ -22,13 +24,15 @@ import {
   Loader2,
   AlertCircle,
   FileText,
-  Globe,
-  Phone,
+  Settings,
   Mail,
 } from "lucide-react";
 import { inputCls } from "../ui";
 import SearchableSelect from "../../../../components/common/SearchableSelect";
 import { COUNTRIES } from "../../../utils/currency";
+import TransactionNumberSettingsModal from "../common/TransactionNumberSettingsModal";
+import State from "country-state-city/lib/state";
+import Country from "country-state-city/lib/country";
 
 /* ---------- shared validation ---------- */
 import {
@@ -51,7 +55,66 @@ const UAE_EMIRATES = [
   "Umm Al Quwain",
 ];
 
+const DEFAULT_NUMBER_PREFS = {
+  autoGenerate: true,
+  prefix: "CUS-",
+  nextNumber: "000001",
+  restartFiscalYear: false,
+};
+
 const EMIRATE_OPTIONS = UAE_EMIRATES.map((e) => ({ value: e, label: e }));
+
+const getStateOptions = (country) => {
+  if (!country) return [];
+
+  // accepts "IN" or "India"
+  const needle = String(country).trim().toLowerCase();
+  const code =
+    Country.getAllCountries().find(
+      (c) =>
+        c.isoCode.toLowerCase() === needle || c.name.toLowerCase() === needle,
+    )?.isoCode ?? resolveCountryCode(country);
+
+  // keep your emirate names, so saved values still match
+  if (code === "AE") return EMIRATE_OPTIONS;
+
+  return State.getStatesOfCountry(code).map((s) => ({
+    value: s.name,
+    label: s.name,
+  }));
+};
+
+const StateSelect = ({ country, value, onChange, placeholder }) => {
+  const options = useMemo(() => getStateOptions(country), [country]);
+
+  // a few territories have no state list
+  if (!options.length) {
+    return (
+      <input
+        type="text"
+        className={inputCls}
+        value={value || ""}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
+  }
+
+  // keep older typed values visible when editing
+  const allOptions =
+    value && !options.some((o) => o.value === value)
+      ? [{ value, label: value }, ...options]
+      : options;
+
+  return (
+    <SearchableSelect
+      value={value || ""}
+      onChange={(v) => onChange(v || "")}
+      options={allOptions}
+      placeholder={placeholder}
+      clearable
+    />
+  );
+};
 
 /* ---------- tax treatment options ---------- */
 const TAX_TREATMENT_OPTIONS = [
@@ -168,7 +231,6 @@ const AddressBlock = ({
   showCountry = true,
 }) => {
   const maxPhone = maxPhoneDigits(config);
-  const isUAE = countryCode === "AE";
 
   const handlePhone = (e) => {
     const digits = e.target.value.replace(/\D/g, "").slice(0, maxPhone);
@@ -247,23 +309,12 @@ const AddressBlock = ({
         </Field>
 
         <Field label={config.stateLabel}>
-          {isUAE ? (
-            <SearchableSelect
-              value={address.state || ""}
-              onChange={(v) => onChange("state", v)}
-              options={EMIRATE_OPTIONS}
-              placeholder="Select emirate"
-              clearable
-            />
-          ) : (
-            <input
-              type="text"
-              className={inputCls}
-              value={address.state}
-              onChange={(e) => onChange("state", e.target.value)}
-              placeholder="Select or type to add"
-            />
-          )}
+          <StateSelect
+            country={address.country || countryCode}
+            value={address.state}
+            onChange={(v) => onChange("state", v)}
+            placeholder={`Select ${config.stateLabel}`}
+          />
         </Field>
 
         <Field label={config.zipLabel}>
@@ -385,20 +436,20 @@ const CustomerForm = () => {
     mobile: "",
     language: "English",
 
-    // ---- Tax Information (image-aligned) ----
-    tin: "", // TIN Number
-    buyerId: "", // Buyer ID Value
-    buyerIdLabel: "", // Buyer ID Label
-    buyerIdAuthority: "", // Buyer ID Authority
+    // ---- Tax Information ----
+    tin: "",
+    buyerId: "",
+    buyerIdLabel: "",
+    buyerIdAuthority: "",
     legalName: "",
     locationCodeType: "",
     locationCodeValue: "",
     electronicAddress: "",
     taxTreatment: "VAT Registered",
-    pan: "", // Tax Registration Number (TRN)
+    pan: "",
     placeOfSupply: "",
 
-    // ---- Payment mode (kept internally for backend) ----
+    // ---- Payment mode ----
     paymentMode: "Credit",
     immediatelyThrough: "",
 
@@ -415,6 +466,7 @@ const CustomerForm = () => {
     accountManagerId: "",
     contactPersonName: "",
     remarks: "",
+    customerNumber: "",
   });
 
   const [localContactPersons, setLocalContactPersons] = useState([]);
@@ -444,7 +496,10 @@ const CustomerForm = () => {
       return apiList.map((a) =>
         typeof a === "string"
           ? { value: a, label: a }
-          : { value: a.value ?? a.id, label: a.label ?? a.name ?? String(a.id) },
+          : {
+              value: a.value ?? a.id,
+              label: a.label ?? a.name ?? String(a.id),
+            },
       );
     }
     return [];
@@ -456,7 +511,8 @@ const CustomerForm = () => {
   );
 
   const billingCountryCode = useMemo(
-    () => resolveCountryCode(formData.billingAddress.country || formData.country),
+    () =>
+      resolveCountryCode(formData.billingAddress.country || formData.country),
     [formData.billingAddress.country, formData.country],
   );
 
@@ -476,8 +532,6 @@ const CustomerForm = () => {
     [shippingCountryCode],
   );
 
-  const isMainCountryUAE = resolveCountryCode(formData.country) === "AE";
-
   const { liveErrors, markTouched, validateAll } = useFormValidation(
     () => createCustomerSchema(countryConfig),
     formData,
@@ -487,11 +541,32 @@ const CustomerForm = () => {
   const setField = (key, value) =>
     setFormData((prev) => ({ ...prev, [key]: value }));
 
+  const numberPreferences = useSelector(
+    (s) => s.accountCustomers?.numberPreferences,
+  );
+  const [isNumberSettingsOpen, setIsNumberSettingsOpen] = useState(false);
+  const autoNumber = numberPreferences?.autoGenerate ?? true;
+
   const setAddressField = (type, key, value) =>
     setFormData((prev) => ({
       ...prev,
-      [type]: { ...prev[type], [key]: value },
+      [type]: {
+        ...prev[type],
+        [key]: value,
+        ...(key === "country" && value !== prev[type].country
+          ? { state: "" }
+          : {}),
+      },
     }));
+  useEffect(() => {
+    if (!isEdit) dispatch(fetchCustomerNumberPreferences());
+  }, [dispatch, isEdit]);
+
+  useEffect(() => {
+    if (isEdit || !numberPreferences) return;
+    const { autoGenerate, prefix, nextNumber } = numberPreferences;
+    setField("customerNumber", autoGenerate ? `${prefix}${nextNumber}` : "");
+  }, [isEdit, numberPreferences]);
 
   /* ---- fetch dropdown options once ---- */
   useEffect(() => {
@@ -534,7 +609,10 @@ const CustomerForm = () => {
           firstName: cp.firstName ?? cp.first_name ?? "",
           lastName: cp.lastName ?? cp.last_name ?? "",
           email: cp.email ?? "",
-          workPhone: stripDialCode(cp.workPhone ?? cp.work_phone ?? "", dialCode),
+          workPhone: stripDialCode(
+            cp.workPhone ?? cp.work_phone ?? "",
+            dialCode,
+          ),
           mobile: stripDialCode(cp.mobile ?? "", dialCode),
         })),
       );
@@ -558,32 +636,38 @@ const CustomerForm = () => {
 
     const cleanPhone = (val) => stripDialCode(val, dialCode);
 
-    const mapAddress = (snakeObj, camelObj) => {
-      const src = camelObj || snakeObj || {};
+    const mapAddress = (customer, prefix) => {
+      const nested =
+        customer[`${prefix}Address`] || customer[`${prefix}_address`] || null;
+      const src = nested || {};
+
+      const pick = (camel, snake) =>
+        src[camel] ?? src[snake] ?? customer[`${prefix}_${snake}`] ?? "";
+
       return {
-        attention: src.attention ?? "",
-        country: src.country ?? src.country_code ?? "",
-        street1: src.street1 ?? "",
-        street2: src.street2 ?? "",
-        city: src.city ?? "",
-        state: src.state ?? "",
-        pinCode: src.pinCode ?? src.pin_code ?? "",
-        phone: cleanPhone(src.phone ?? ""),
-        fax: src.fax ?? "",
+        attention: pick("attention", "attention"),
+        country: pick("country", "country") || customer.country || "",
+        street1: pick("street1", "street1"),
+        street2: pick("street2", "street2"),
+        city: pick("city", "city"),
+        state: pick("state", "state"),
+        pinCode: pick("pinCode", "pin_code"),
+        phone: cleanPhone(pick("phone", "phone")),
+        fax: pick("fax", "fax"),
       };
     };
 
     const modeRaw =
-      existingCustomer.paymentMode ??
-      existingCustomer.payment_mode ??
-      "Credit";
+      existingCustomer.paymentMode ?? existingCustomer.payment_mode ?? "Credit";
     const paymentMode =
       String(modeRaw).toLowerCase() === "cash" ? "Cash" : "Credit";
 
     setFormData({
-      type: existingCustomer.type ?? existingCustomer.customer_type ?? "Business",
+      type:
+        existingCustomer.type ?? existingCustomer.customer_type ?? "Business",
       salutation: existingCustomer.salutation ?? "",
-      firstName: existingCustomer.firstName ?? existingCustomer.first_name ?? "",
+      firstName:
+        existingCustomer.firstName ?? existingCustomer.first_name ?? "",
       lastName: existingCustomer.lastName ?? existingCustomer.last_name ?? "",
       companyName:
         existingCustomer.companyName ?? existingCustomer.company_name ?? "",
@@ -601,7 +685,6 @@ const CustomerForm = () => {
       mobile: cleanPhone(existingCustomer.mobile ?? ""),
       language: existingCustomer.language ?? "English",
 
-      // Tax / Other details
       tin: existingCustomer.tin ?? existingCustomer.tax_id ?? "",
       buyerId: existingCustomer.buyerId ?? existingCustomer.buyer_id ?? "",
       buyerIdLabel:
@@ -638,14 +721,15 @@ const CustomerForm = () => {
         existingCustomer.place_of_supply ??
         "",
 
-      // Payment mode
       paymentMode,
       immediatelyThrough:
         existingCustomer.immediatelyThrough ??
         existingCustomer.immediately_through ??
         "",
 
-      currencies: (existingCustomer.currencies ?? []).map(toCode).filter(Boolean),
+      currencies: (existingCustomer.currencies ?? [])
+        .map(toCode)
+        .filter(Boolean),
       exchangeRates: existingCustomer.exchangeRates ?? {},
       baseCurrency: toCode(
         existingCustomer.baseCurrency ?? existingCustomer.currency ?? "",
@@ -664,14 +748,8 @@ const CustomerForm = () => {
         existingCustomer.portalAccess ??
         existingCustomer.portal_access ??
         false,
-      billingAddress: mapAddress(
-        existingCustomer.billing_address,
-        existingCustomer.billingAddress,
-      ),
-      shippingAddress: mapAddress(
-        existingCustomer.shipping_address,
-        existingCustomer.shippingAddress,
-      ),
+      billingAddress: mapAddress(existingCustomer, "billing"),
+      shippingAddress: mapAddress(existingCustomer, "shipping"),
       accountManagerId:
         existingCustomer.accountManagerId ??
         existingCustomer.account_manager_id ??
@@ -681,6 +759,10 @@ const CustomerForm = () => {
         existingCustomer.contact_person_name ??
         "",
       remarks: existingCustomer.remarks ?? "",
+      customerNumber:
+        existingCustomer.customerNumber ??
+        existingCustomer.customer_number ??
+        "",
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existingCustomer, formOptions.loaded]);
@@ -804,7 +886,7 @@ const CustomerForm = () => {
       },
     }));
 
-  /* ---- Validate TRN (basic UAE TRN format: 15 digits) ---- */
+  /* ---- Validate TRN ---- */
   const handleValidateTRN = () => {
     const trn = String(formData.pan || "").replace(/\D/g, "");
     if (!trn) {
@@ -1056,10 +1138,39 @@ const CustomerForm = () => {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Basic information — image-aligned labels */}
+        {/* ================= Basic information (multi-column) ================= */}
         <Card>
-          <div className="space-y-4 max-w-3xl">
-            <Field label="Customer Type" required hint>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
+            {/* Row 1: Customer ID | Customer Type (span 2) */}
+            <Field label="Customer ID">
+              <div className="relative">
+                <input
+                  type="text"
+                  className={`${inputCls} pr-10`}
+                  value={formData.customerNumber}
+                  onChange={(e) => setField("customerNumber", e.target.value)}
+                  readOnly={!isEdit && autoNumber}
+                  placeholder="CUS-000001"
+                />
+                {!isEdit && (
+                  <button
+                    type="button"
+                    onClick={() => setIsNumberSettingsOpen(true)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-green-500 hover:text-green-700"
+                    title="Configure Customer ID"
+                  >
+                    <Settings size={16} />
+                  </button>
+                )}
+              </div>
+            </Field>
+
+            <Field
+              label="Customer Type"
+              required
+              hint
+              className="sm:col-span-2"
+            >
               <div className="flex items-center gap-6 h-9">
                 {CUSTOMER_TYPES.map((t) => (
                   <label
@@ -1079,12 +1190,13 @@ const CustomerForm = () => {
               </div>
             </Field>
 
-            {/* Primary Contact */}
-            <div>
+            {/* Row 2: Primary contact across 3 cols */}
+            <div className="sm:col-span-2 lg:col-span-3">
               <div className="flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-300 mb-1.5">
-                Primary Contact <HelpCircle size={12} className="text-gray-400" />
+                Primary Contact{" "}
+                <HelpCircle size={12} className="text-gray-400" />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <SearchableSelect
                   value={formData.salutation}
                   onChange={(v) => setField("salutation", v)}
@@ -1109,39 +1221,18 @@ const CustomerForm = () => {
               </div>
             </div>
 
+            {/* Row 3: Company | Email | Country */}
             <Field label="Company Name">
               <input
                 type="text"
-                className={`${inputCls} max-w-md`}
+                className={inputCls}
                 value={formData.companyName}
                 onChange={(e) => setField("companyName", e.target.value)}
               />
             </Field>
 
-            <Field label="Display Name" required hint>
-              <div className="space-y-2 max-w-md">
-                <input
-                  type="text"
-                  className={`${inputCls} bg-gray-50 dark:bg-gray-800/50 cursor-not-allowed`}
-                  value={formData.displayName}
-                  readOnly
-                  placeholder="Select or type to add"
-                />
-                <p className="text-[11px] text-gray-500">In Primary Language</p>
-                <input
-                  type="text"
-                  className={inputCls}
-                  value={formData.displayNameSecondary}
-                  onChange={(e) =>
-                    setField("displayNameSecondary", e.target.value)
-                  }
-                  placeholder="In Secondary Language (Arabic)"
-                />
-              </div>
-            </Field>
-
             <Field label="Email Address" hint>
-              <div className="relative max-w-md">
+              <div className="relative">
                 <Mail
                   size={14}
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
@@ -1165,11 +1256,63 @@ const CustomerForm = () => {
               )}
             </Field>
 
-            <div>
+            <Field label="Country" required>
+              <SearchableSelect
+                value={formData.country}
+                onChange={(v) =>
+                  setFormData((prev) =>
+                    v === prev.country
+                      ? prev
+                      : { ...prev, country: v, placeOfSupply: "" },
+                  )
+                }
+                options={countryOptions}
+                placeholder="Select country"
+                clearable={false}
+              />
+            </Field>
+
+            {/* Row 4: Display name (span 2) | Language */}
+            <Field label="Display Name" required hint className="sm:col-span-2">
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  className={`${inputCls} bg-gray-50 dark:bg-gray-800/50 cursor-not-allowed`}
+                  value={formData.displayName}
+                  readOnly
+                  placeholder="Select or type to add"
+                />
+                <p className="text-[11px] text-gray-500">In Primary Language</p>
+                <input
+                  type="text"
+                  className={inputCls}
+                  value={formData.displayNameSecondary}
+                  onChange={(e) =>
+                    setField("displayNameSecondary", e.target.value)
+                  }
+                  placeholder="In Secondary Language (Arabic)"
+                />
+              </div>
+            </Field>
+
+            <Field label="Customer Language" hint>
+              <SearchableSelect
+                value={formData.language}
+                onChange={(v) => setField("language", v)}
+                options={[
+                  { value: "English", label: "English" },
+                  { value: "Arabic", label: "Arabic" },
+                ]}
+                clearable={false}
+              />
+            </Field>
+
+            {/* Row 5: Phone numbers across cols */}
+            <div className="sm:col-span-2 lg:col-span-3">
               <div className="flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-300 mb-1.5">
                 Phone <HelpCircle size={12} className="text-gray-400" />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <PhoneInput
                   prefix={countryConfig.dialCode}
                   value={formData.workPhone}
@@ -1190,37 +1333,10 @@ const CustomerForm = () => {
                 />
               </div>
             </div>
-
-            <Field label="Customer Language" hint>
-              <div className="max-w-md">
-                <SearchableSelect
-                  value={formData.language}
-                  onChange={(v) => setField("language", v)}
-                  options={[
-                    { value: "English", label: "English" },
-                    { value: "Arabic", label: "Arabic" },
-                  ]}
-                  clearable={false}
-                />
-              </div>
-            </Field>
-
-            {/* Country required by backend — placed discreetly */}
-            <Field label="Country" required>
-              <div className="max-w-md">
-                <SearchableSelect
-                  value={formData.country}
-                  onChange={(v) => setField("country", v)}
-                  options={countryOptions}
-                  placeholder="Select country"
-                  clearable={false}
-                />
-              </div>
-            </Field>
           </div>
         </Card>
 
-        {/* Tabs */}
+        {/* ================= Tabs ================= */}
         <Card className="!py-0">
           <div className="px-5 sm:px-6 pt-3">
             <div className="flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-gray-700 -mx-5 sm:-mx-6 px-5 sm:px-6">
@@ -1243,7 +1359,7 @@ const CustomerForm = () => {
 
           <div className="px-5 sm:px-6 py-5 min-h-[280px]">
             {activeTab === "Other details" && (
-              <div className="max-w-xl space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-4">
                 <Field label="TIN Number" hint>
                   <input
                     type="text"
@@ -1258,7 +1374,7 @@ const CustomerForm = () => {
                   <div className="flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-300 mb-1.5">
                     Buyer ID Value
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     <SearchableSelect
                       value={formData.buyerIdLabel}
                       onChange={(v) => setField("buyerIdLabel", v)}
@@ -1267,13 +1383,13 @@ const CustomerForm = () => {
                         { value: "GSTIN", label: "GSTIN" },
                         { value: "VAT", label: "VAT" },
                       ]}
-                      placeholder="Buyer ID Label"
+                      placeholder="Label"
                       clearable
                     />
                     <input
                       type="text"
                       className={inputCls}
-                      placeholder="Buyer ID Value"
+                      placeholder="Value"
                       value={formData.buyerId}
                       onChange={(e) => setField("buyerId", e.target.value)}
                     />
@@ -1286,7 +1402,9 @@ const CustomerForm = () => {
                     className={inputCls}
                     placeholder="Buyer ID Authority"
                     value={formData.buyerIdAuthority}
-                    onChange={(e) => setField("buyerIdAuthority", e.target.value)}
+                    onChange={(e) =>
+                      setField("buyerIdAuthority", e.target.value)
+                    }
                   />
                 </Field>
 
@@ -1319,7 +1437,9 @@ const CustomerForm = () => {
                     className={inputCls}
                     placeholder="Location Code Value"
                     value={formData.locationCodeValue}
-                    onChange={(e) => setField("locationCodeValue", e.target.value)}
+                    onChange={(e) =>
+                      setField("locationCodeValue", e.target.value)
+                    }
                   />
                 </Field>
 
@@ -1329,11 +1449,13 @@ const CustomerForm = () => {
                     className={inputCls}
                     placeholder="Electronic Address"
                     value={formData.electronicAddress}
-                    onChange={(e) => setField("electronicAddress", e.target.value)}
+                    onChange={(e) =>
+                      setField("electronicAddress", e.target.value)
+                    }
                   />
                 </Field>
 
-                <Field label="Tax Treatment" /*required*/>
+                <Field label="Tax Treatment">
                   <SearchableSelect
                     value={formData.taxTreatment}
                     onChange={(v) => setField("taxTreatment", v)}
@@ -1343,7 +1465,7 @@ const CustomerForm = () => {
                   />
                 </Field>
 
-                <Field label="Tax Registration Number (TRN)" /*required*/>
+                <Field label="Tax Registration Number (TRN)">
                   <div>
                     <input
                       type="text"
@@ -1382,24 +1504,13 @@ const CustomerForm = () => {
                   </div>
                 </Field>
 
-                <Field label="Place of Supply" /*required*/>
-                  {isMainCountryUAE ? (
-                    <SearchableSelect
-                      value={formData.placeOfSupply || ""}
-                      onChange={(v) => setField("placeOfSupply", v)}
-                      options={EMIRATE_OPTIONS}
-                      placeholder="Select emirate"
-                      clearable
-                    />
-                  ) : (
-                    <input
-                      type="text"
-                      className={inputCls}
-                      value={formData.placeOfSupply}
-                      onChange={(e) => setField("placeOfSupply", e.target.value)}
-                      placeholder={`e.g. ${countryConfig.stateLabel}`}
-                    />
-                  )}
+                <Field label="Place of Supply">
+                  <StateSelect
+                    country={formData.country}
+                    value={formData.placeOfSupply}
+                    onChange={(v) => setField("placeOfSupply", v)}
+                    placeholder={`Select ${countryConfig.stateLabel}`}
+                  />
                 </Field>
 
                 <Field label="Currency">
@@ -1446,10 +1557,9 @@ const CustomerForm = () => {
                   />
                 </Field>
 
-                {/* Hidden/kept internally for backend payment mode; default Credit */}
                 <input type="hidden" value={formData.paymentMode} readOnly />
 
-                <div className="pt-1 flex items-center gap-2">
+                <div className="md:col-span-2 xl:col-span-3 pt-1 flex items-center gap-2">
                   <input
                     type="checkbox"
                     checked={formData.portalAccess}
@@ -1662,8 +1772,8 @@ const CustomerForm = () => {
                                   colSpan={7}
                                   className="py-10 text-center text-gray-500 dark:text-gray-400"
                                 >
-                                  No contact persons added yet. Click the
-                                  button below to add one.
+                                  No contact persons added yet. Click the button
+                                  below to add one.
                                 </td>
                               </tr>
                             )}
@@ -1749,6 +1859,20 @@ const CustomerForm = () => {
           </div>
         </div>
       </form>
+
+      <TransactionNumberSettingsModal
+        isOpen={isNumberSettingsOpen}
+        onClose={() => setIsNumberSettingsOpen(false)}
+        title="Configure Customer ID Preferences"
+        initialData={numberPreferences ?? DEFAULT_NUMBER_PREFS}
+        onSave={async (data) => {
+          try {
+            await dispatch(saveCustomerNumberPreferences(data)).unwrap();
+          } catch (err) {
+            setSubmitError(err || "Failed to save number preferences");
+          }
+        }}
+      />
     </div>
   );
 };

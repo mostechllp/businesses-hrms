@@ -77,6 +77,7 @@ const buildCustomerPayload = (customerData) => {
     shipping_address: toBackendAddress(customerData.shippingAddress),
     remarks: customerData.remarks || null,
     attachment_document_id: customerData.attachment_document_id ?? null,
+    customer_number: customerData.customerNumber || null,
   };
 };
 
@@ -331,11 +332,50 @@ export const importCustomers = createAsyncThunk(
   }
 );
 
+const PREFS_URL = "/accounts/revenue/customers/number-preferences";
+
+const fromBackendPrefs = (p) => ({
+  autoGenerate: Boolean(p.auto_generate ?? p.autoGenerate ?? true),
+  prefix: p.prefix ?? "CUS-",
+  nextNumber: String(p.next_number ?? p.nextNumber ?? "000001"),
+  restartFiscalYear: Boolean(p.restart_fiscal_year ?? p.restartFiscalYear),
+});
+
+export const fetchCustomerNumberPreferences = createAsyncThunk(
+  "customers/fetchNumberPreferences",
+  async (_, { rejectWithValue }) => {
+    try {
+      const { data } = await apiClient.get(PREFS_URL);
+      return fromBackendPrefs(data.data ?? data);
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || err.message);
+    }
+  },
+);
+
+export const saveCustomerNumberPreferences = createAsyncThunk(
+  "customers/saveNumberPreferences",
+  async (prefs, { rejectWithValue }) => {
+    try {
+      const { data } = await apiClient.put(PREFS_URL, {
+        auto_generate: prefs.autoGenerate,
+        prefix: prefs.prefix,
+        next_number: prefs.nextNumber,
+        restart_fiscal_year: prefs.restartFiscalYear,
+      });
+      return fromBackendPrefs(data.data ?? data);
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || err.message);
+    }
+  },
+);
+
 /* ---------- slice ---------- */
 
 const initialState = {
   customers: [],
   selectedCustomer: null,
+  numberPreferences: null,
   pagination: { currentPage: 1, perPage: 25, total: 0, lastPage: 1 },
   formOptions: {
     salutations: [],
@@ -508,6 +548,14 @@ const customersSlice = createSlice({
         s.contactPersonSubmitting = false;
         s.error = a.payload;
       });
+
+      builder
+  .addCase(fetchCustomerNumberPreferences.fulfilled, (s, a) => {
+    s.numberPreferences = a.payload;
+  })
+  .addCase(saveCustomerNumberPreferences.fulfilled, (s, a) => {
+    s.numberPreferences = a.payload;
+  });
   },
 });
 
