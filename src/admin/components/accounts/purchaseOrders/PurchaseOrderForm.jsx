@@ -32,6 +32,7 @@ import SearchableSelect from "../../../../components/common/SearchableSelect";
 import DateInput from "../../../components/common/DateInput";
 import TransactionNumberSettingsModal from "../common/TransactionNumberSettingsModal";
 import { useDefaultCurrency } from "../../../hooks/useDefaultCurrency";
+import LineItemsTable from "../common/LineItemsTable";
 
 const toOptions = (arr = []) =>
   (arr || []).map((v) => (typeof v === "string" ? { value: v, label: v } : v));
@@ -561,104 +562,7 @@ const PurchaseOrderForm = () => {
     return qty * rate * (1 - disc / 100);
   };
 
-  const handleItemChange = (index, field, value) => {
-    const next = formData.items.map((item, i) =>
-      i === index ? { ...item } : item,
-    );
-    next[index][field] = value;
-    if (["quantity", "rate", "discount"].includes(field)) {
-      next[index].amount = recomputeItemAmount(next[index]);
-    }
-    setField("items", next);
-  };
-
-  /**
-   * Picking an item from the catalog prefills rate / description / account /
-   * currency. Matches BillForm's `handleItemSelect`: only overwrite fields
-   * that are still empty so we don't clobber anything the user typed by hand
-   * *before* selecting — but rate is always taken from the catalog when it's
-   * a fresh pick, because that's the whole point of selecting from the
-   * catalog.
-   */
-  const handleItemSelect = (index, val) => {
-    // Accept either a raw value or an option object from SearchableSelect
-    const rawValue =
-      val && typeof val === "object" && "value" in val ? val.value : val;
-    const match = itemOptions.find(
-      (it) => String(it.value) === String(rawValue),
-    );
-
-    setFormData((prev) => {
-      const items = [...prev.items];
-      if (match) {
-        const current = items[index] || {};
-        const updated = {
-          ...current,
-          itemId: match.value,
-          name: match.label,
-          rate: Number(match.rate) || 0,
-          description: match.description || current.description || "",
-          account: match.account || current.account || "",
-          currency: match.currency || prev.currency,
-          quantity: Number(current.quantity) || 1,
-        };
-        updated.amount = recomputeItemAmount(updated);
-        items[index] = updated;
-      } else {
-        items[index] = { ...items[index], itemId: null, name: "" };
-      }
-      return { ...prev, items };
-    });
-  };
-
-  const handleAddNewItem = (index, typedName) => {
-    const name = String(typedName ?? "").trim();
-    if (!name) return;
-
-    const newItem = {
-      value: `new-item-${Date.now()}`,
-      id: `new-item-${Date.now()}`,
-      label: name,
-      name,
-      rate: 0,
-      description: "",
-      account: "",
-      currency: formData.currency || defaultCurrency,
-    };
-
-    setCreatedItems((prev) => [...prev, newItem]);
-
-    // Directly hydrate the row (avoids waiting for itemOptions to update)
-    setFormData((prev) => {
-      const items = [...prev.items];
-      const current = items[index] || {};
-      const updated = {
-        ...current,
-        itemId: newItem.value,
-        name: newItem.label,
-        rate: newItem.rate,
-        description: current.description || "",
-        account: current.account || "",
-        currency: newItem.currency || prev.currency,
-        quantity: Number(current.quantity) || 1,
-      };
-      updated.amount = recomputeItemAmount(updated);
-      items[index] = updated;
-      return { ...prev, items };
-    });
-  };
-
-  const addItemRow = () =>
-    setFormData((prev) => ({
-      ...prev,
-      items: [...prev.items, emptyItem(prev.currency || defaultCurrency)],
-    }));
-
-  const removeItemRow = (index) =>
-    setFormData((prev) => ({
-      ...prev,
-      items: prev.items.filter((_, i) => i !== index),
-    }));
+ 
 
   const { subTotal, discountAmount, taxAmount, total } = computeTotals(
     formData.items,
@@ -917,187 +821,44 @@ const PurchaseOrderForm = () => {
             </div>
           </Card>
 
-          {/* ---- Line items (BillForm-style) ---- */}
           <Card
-            title="Line items"
-            description="What is being ordered"
-            action={
-              <button
-                type="button"
-                className="text-xs md:text-[12px] font-medium text-gray-600 dark:text-gray-300 hover:text-green-600 dark:hover:text-green-400 transition-colors inline-flex items-center gap-1"
-              >
-                <Plus size={12} /> Bulk actions
-              </button>
-            }
-            className="!py-0"
-          >
-            <div className="overflow-x-auto -mx-5 sm:-mx-6 px-5 sm:px-6">
-              <table className="w-full min-w-[1000px] border-collapse text-xs md:text-[12.5px]">
-                <thead>
-                  <tr className="bg-gray-50 dark:bg-gray-700/50 border-y border-gray-200 dark:border-gray-700">
-                    <th className="text-center text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 w-10">
-                      #
-                    </th>
-                    <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3">
-                      Item
-                    </th>
-                    <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-36">
-                      Account
-                    </th>
-                    <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-24">
-                      Qty
-                    </th>
-                    <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-28">
-                      Rate
-                    </th>
-                    <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-28">
-                      Currency
-                    </th>
-                    <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-24">
-                      Disc %
-                    </th>
-                    <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-28">
-                      Amount
-                    </th>
-                    <th className="w-10 py-2.5" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {formData.items.map((item, index) => (
-                    <tr
-                      key={item.id}
-                      className="align-top group border-b border-gray-200 dark:border-gray-700"
-                    >
-                      <td className="text-center py-3 text-gray-400 tabular-nums">
-                        {index + 1}
-                      </td>
-
-                      <td className="py-3 px-3">
-                        <SearchableSelect
-                          value={item.itemId ?? ""}
-                          onChange={(val) => handleItemSelect(index, val)}
-                          options={itemOptions}
-                          placeholder="Select item…"
-                          onAddNew={() => handleCreateItem(index)}
-                          addNewLabel="Add new item"
-                        />
-                        <input
-                          type="text"
-                          placeholder="Description (optional)"
-                          className="w-full mt-1 px-2 py-1 text-[11.5px] bg-transparent border border-transparent hover:border-gray-200 dark:hover:border-gray-600 focus:border-green-400 focus:bg-white dark:focus:bg-gray-900 rounded-md text-gray-600 dark:text-gray-300 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500/20 transition"
-                          value={item.description}
-                          onChange={(e) =>
-                            handleItemChange(
-                              index,
-                              "description",
-                              e.target.value,
-                            )
-                          }
-                        />
-                      </td>
-
-                      <td className="py-3 px-3">
-                        <SearchableSelect
-                          value={item.account}
-                          onChange={(val) =>
-                            handleItemChange(index, "account", val)
-                          }
-                          options={accountOptions}
-                          placeholder="Select account…"
-                        />
-                      </td>
-
-                      <td className="py-3 px-3">
-                        <input
-                          type="number"
-                          min="0"
-                          className={numberInputCls}
-                          value={item.quantity}
-                          onChange={(e) =>
-                            handleItemChange(
-                              index,
-                              "quantity",
-                              Number(e.target.value),
-                            )
-                          }
-                        />
-                      </td>
-
-                      <td className="py-3 px-3">
-                        <input
-                          type="number"
-                          min="0"
-                          className={numberInputCls}
-                          value={item.rate}
-                          onChange={(e) =>
-                            handleItemChange(
-                              index,
-                              "rate",
-                              Number(e.target.value),
-                            )
-                          }
-                        />
-                      </td>
-
-                      <td className="py-3 px-3">
-                        <SearchableSelect
-                          value={item.currency || formData.currency}
-                          onChange={(val) =>
-                            handleItemChange(index, "currency", val)
-                          }
-                          options={currencyOptions}
-                          clearable={false}
-                        />
-                      </td>
-
-                      <td className="py-3 px-3">
-                        <input
-                          type="number"
-                          min="0"
-                          className={numberInputCls}
-                          value={item.discount}
-                          onChange={(e) =>
-                            handleItemChange(
-                              index,
-                              "discount",
-                              Number(e.target.value),
-                            )
-                          }
-                        />
-                      </td>
-
-                      <td className="text-right py-3 px-3 font-medium text-gray-800 dark:text-gray-100 tabular-nums">
-                        {Number(item.amount).toFixed(2)}
-                      </td>
-
-                      <td className="py-3 text-center">
-                        <button
-                          type="button"
-                          onClick={() => removeItemRow(index)}
-                          disabled={formData.items.length === 1}
-                          className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors opacity-0 group-hover:opacity-100 disabled:opacity-0"
-                          title="Remove line"
-                          aria-label="Remove line"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="pt-3 pb-5 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={addItemRow}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs md:text-sm font-semibold text-white bg-green-500 hover:bg-green-600 rounded-full shadow-md hover:shadow-lg transition-all"
-              >
-                <Plus size={13} /> Add row
-              </button>
-            </div>
-          </Card>
+  title="Line items"
+  description="What is being ordered"
+  className="!py-0"
+>
+  <LineItemsTable
+    items={formData.items}
+    onChange={(next) => {
+      const items = next.map((it) => ({
+        ...it,
+        amount:
+          (Number(it.quantity) || 0) *
+          (Number(it.rate) || 0) *
+          (1 - (Number(it.discount) || 0) / 100),
+      }));
+      setFormData((prev) => ({ ...prev, items }));
+    }}
+    itemOptions={itemOptions}
+    currencies={currencyOptions}
+    accountOptions={accountOptions}
+    defaultCurrency={formData.currency || defaultCurrency}
+    emptyItem={emptyItem}
+    taxLabel="Taxes"
+    onAddNewItem={handleCreateItem}
+    showAccount
+    showCurrency
+    showDiscount
+    showTaxType={false}
+    discountTypes={[{ value: "percentage", label: "%" }]}
+    qtyKey="quantity"
+    lineAmountFn={(it) =>
+      (Number(it.quantity) || 0) *
+      (Number(it.rate) || 0) *
+      (1 - (Number(it.discount) || 0) / 100)
+    }
+    addButtonLabel="Add row"
+  />
+</Card>
 
           {/* ---- Notes & totals ---- */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

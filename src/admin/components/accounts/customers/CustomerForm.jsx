@@ -119,10 +119,10 @@ const StateSelect = ({ country, value, onChange, placeholder }) => {
 /* ---------- tax treatment options ---------- */
 const TAX_TREATMENT_OPTIONS = [
   { value: "VAT Registered", label: "VAT Registered" },
-  { value: "GST Registered", label: "GST Registered" },
-  { value: "Non Taxable", label: "Non Taxable" },
-  { value: "Tax Exempt", label: "Tax Exempt" },
-  { value: "Reverse Charge", label: "Reverse Charge" },
+  { value: "Non VAT Registered", label: "Non VAT Registered" },
+  { value: "Out of Scope", label: "Out of Scope" },
+  { value: "VAT Registered - Designated Zone", label: "VAT Registered - Designated Zone" },
+  { value: "Non Vat Registered - Designated Zone", label: "Non Vat Registered - Designated Zone" },
 ];
 
 /* ---------- tabs ---------- */
@@ -479,11 +479,17 @@ const CustomerForm = () => {
   const CURRENCIES = formOptions.currencies ?? [];
   const PAYMENT_TERMS = formOptions.payment_terms ?? [];
   const RECEIVABLE_ACCOUNTS = formOptions.accounts_receivable ?? [];
-  const countryOptions = (formOptions.countries ?? []).map((c) =>
-    typeof c === "string"
-      ? { value: c, label: c }
-      : { value: c.code ?? c.value, label: c.name ?? c.label },
-  );
+  const countryOptions = useMemo(
+  () =>
+    Country.getAllCountries().map((c) => ({
+      value: c.isoCode,      // "KZ", "AE", "IN", ...
+      label: c.name,         // "Kazakhstan", "United Arab Emirates", ...
+      flag: c.flag,
+      phonecode: c.phonecode,
+      currency: c.currency,
+    })),
+  [],
+);
   const ACCOUNT_MANAGERS = formOptions.account_managers ?? [];
 
   const immediateThroughOptions = useMemo(() => {

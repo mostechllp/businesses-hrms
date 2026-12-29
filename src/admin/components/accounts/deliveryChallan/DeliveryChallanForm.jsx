@@ -23,8 +23,10 @@ import SearchableSelect from "../../../../components/common/SearchableSelect";
 import DateInput from "../../common/DateInput";
 import TransactionNumberSettingsModal from "../common/TransactionNumberSettingsModal";
 import { useDefaultCurrency } from "../../../hooks/useDefaultCurrency";
+import CustomerQuickDrawer from "../customers/CustomerQuickDrawer";
+import LineItemsTable from "../common/LineItemsTable";
 
-/* ---------- tax options (mirrors InvoiceForm / BillForm / CreditNoteForm) ---------- */
+/* ---------- tax options ---------- */
 const TAX_TYPE_OPTIONS = [
   { value: "Exempt", label: "Exempt", rate: 0 },
   { value: "Out of Scope", label: "Out of Scope", rate: 0 },
@@ -69,9 +71,6 @@ const emptyItem = (defaultCurrency = "") => ({
   taxType: "Exempt",
 });
 
-/**
- * Split a transaction number like "DC-5486" into prefix + numeric suffix.
- */
 const splitTransactionNumber = (full, fallbackPrefix = "DC-") => {
   if (!full || typeof full !== "string") {
     return { prefix: fallbackPrefix, nextNumber: "" };
@@ -143,6 +142,7 @@ const DeliveryChallanForm = () => {
   const loading = useSelector((s) => s.deliveryChallans.loading);
 
   const [isNumberSettingsOpen, setIsNumberSettingsOpen] = useState(false);
+  const [isCustomerDrawerOpen, setIsCustomerDrawerOpen] = useState(false);
   const [initialized, setInitialized] = useState(false);
 
   /* ---- newly-created entities coming back from their forms ---- */
@@ -151,7 +151,7 @@ const DeliveryChallanForm = () => {
   const pendingCustomerRef = useRef(null);
   const pendingItemRef = useRef(null);
 
-  /* --- number settings (mirrors the quote form) --- */
+  /* --- number settings --- */
   const [numberSettings, setNumberSettings] = useState({
     autoGenerate: true,
     prefix: "DC-",
@@ -465,6 +465,18 @@ const DeliveryChallanForm = () => {
     return exists ? base : [...base, createdCustomer];
   }, [formOptions.customers, createdCustomer]);
 
+  /* ---- resolve the actual customer ID for the drawer ---- */
+  const resolvedCustomerId = useMemo(() => {
+    if (formData.customerId) return formData.customerId;
+    if (!formData.customerName) return null;
+    const match = (formOptions.customers || []).find(
+      (c) =>
+        c.display_name === formData.customerName ||
+        c.company_name === formData.customerName,
+    );
+    return match?.id ?? null;
+  }, [formData.customerId, formData.customerName, formOptions.customers]);
+
   const challanTypeOptions = (formOptions.challan_types || []).map((t) => ({
     value: t,
     label: t,
@@ -486,8 +498,7 @@ const DeliveryChallanForm = () => {
                 value: it.id ?? it.value ?? it.name,
                 label: it.name ?? it.label ?? "",
                 rate: Number(it.rate ?? it.selling_price ?? it.cost_price) || 0,
-                description:
-                  it.description ?? it.sales_description ?? "",
+                description: it.description ?? it.sales_description ?? "",
                 currency:
                   it.currency ?? it.selling_currency ?? defaultCurrency,
                 tax: Number(it.tax ?? it.gst_rate) || 0,
@@ -513,54 +524,21 @@ const DeliveryChallanForm = () => {
     return [...base, ...extras];
   }, [formOptions.items, createdItems, defaultCurrency]);
 
-  /* ---- item handlers ---- */
-
-  const handleItemSelect = (index, val) => {
-    const match = itemOptions.find(
-      (it) => String(it.value ?? it.id ?? it.name) === String(val),
+  /* ---- customer handler ---- */
+  const handleCustomerChange = (val) => {
+    setIsCustomerDrawerOpen(false);
+    const cust = (formOptions.customers || []).find(
+      (c) => c.display_name === val || c.company_name === val,
     );
-    setFormData((prev) => {
-      const items = [...prev.items];
-      items[index] = match
-        ? {
-            ...items[index],
-            itemId: match.value ?? match.id ?? null,
-            name: match.label ?? match.name ?? "",
-            rate: Number(match.rate) || 0,
-            description:
-              match.description || items[index].description || "",
-            currency: match.currency || prev.currency || defaultCurrency,
-            tax: Number(match.tax) || 0,
-            taxType: Number(match.tax) > 0 ? "Output Tax" : "Exempt",
-          }
-        : { ...items[index], itemId: null, name: "" };
-      return { ...prev, items };
-    });
+    setFormData((prev) => ({
+      ...prev,
+      customerName: val,
+      customerId: cust?.id ?? prev.customerId,
+      currency: cust?.base_currency ?? prev.currency,
+    }));
   };
 
-  const handleItemChange = (index, field, value) => {
-    const next = [...formData.items];
-    next[index] = { ...next[index], [field]: value };
 
-    // Auto-set default rate when the tax type changes
-    if (field === "taxType") {
-      next[index].tax = getTaxRateFromType(value);
-    }
-
-    setField("items", next);
-  };
-
-  const addItem = () =>
-    setField("items", [
-      ...formData.items,
-      emptyItem(formData.currency || defaultCurrency),
-    ]);
-
-  const removeItem = (index) =>
-    setField(
-      "items",
-      formData.items.filter((_, i) => i !== index),
-    );
 
   /* ---- create flows ---- */
 
@@ -686,22 +664,11 @@ const DeliveryChallanForm = () => {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-x-6 gap-y-5">
             <div className="lg:col-span-2 space-y-4">
               <Field label="Customer" required>
-                <div className="flex gap-2">
-                  <div className="flex-1">
+                <div className="flex gap-2 items-center flex-wrap">
+                  <div className="flex-1 min-w-[220px]">
                     <SearchableSelect
                       value={formData.customerName}
-                      onChange={(val) => {
-                        const cust = formOptions.customers.find(
-                          (c) =>
-                            c.display_name === val || c.company_name === val,
-                        );
-                        setFormData((prev) => ({
-                          ...prev,
-                          customerName: val,
-                          customerId: cust?.id ?? prev.customerId,
-                          currency: cust?.base_currency ?? prev.currency,
-                        }));
-                      }}
+                      onChange={handleCustomerChange}
                       options={customerOptions}
                       placeholder="Select customer…"
                     />
@@ -715,6 +682,19 @@ const DeliveryChallanForm = () => {
                   >
                     <UserPlus size={14} />
                   </button>
+
+                  {resolvedCustomerId && (
+                    <button
+                      type="button"
+                      onClick={() => setIsCustomerDrawerOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs md:text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors shrink-0"
+                    >
+                      {formData.customerName
+                        ? `${formData.customerName}'s Details`
+                        : "Customer Details"}
+                      <ChevronRight size={14} />
+                    </button>
+                  )}
                 </div>
               </Field>
 
@@ -770,185 +750,28 @@ const DeliveryChallanForm = () => {
           </div>
         </Card>
 
-        {/* ---- Line items ---- */}
         <Card
-          title="Line items"
-          description="Goods moving under this challan"
-          className="!py-0"
-        >
-          <div className="overflow-x-auto -mx-5 sm:-mx-6 px-5 sm:px-6">
-            <table className="w-full min-w-[1000px] border-collapse text-xs md:text-[12.5px]">
-              <thead>
-                <tr className="bg-gray-50 dark:bg-gray-700/50 border-y border-gray-200 dark:border-gray-700">
-                  <th className="text-center text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 w-10">
-                    #
-                  </th>
-                  <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3">
-                    Item
-                  </th>
-                  <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-24">
-                    Qty
-                  </th>
-                  <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-32">
-                    Rate
-                  </th>
-                  <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-28">
-                    Currency
-                  </th>
-                  <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-40">
-                    Taxes
-                  </th>
-                  <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-32">
-                    Amount
-                  </th>
-                  <th className="w-10 py-2.5" />
-                </tr>
-              </thead>
-
-              <tbody>
-                {formData.items.map((item, index) => (
-                  <tr
-                    key={item.id}
-                    className="align-top group border-b border-gray-200 dark:border-gray-700"
-                  >
-                    <td className="text-center py-3 text-gray-400 tabular-nums">
-                      {index + 1}
-                    </td>
-
-                    <td className="py-3 px-3">
-                      <SearchableSelect
-                        value={item.itemId ?? ""}
-                        onChange={(val) => handleItemSelect(index, val)}
-                        options={itemOptions}
-                        placeholder="Select item…"
-                        onAddNew={() => handleCreateItem(index)}
-                        addNewLabel="Add new item"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Description (optional)"
-                        className="w-full mt-1 px-2 py-1 text-[11.5px] bg-transparent border border-transparent hover:border-gray-200 dark:hover:border-gray-600 focus:border-green-400 focus:bg-white dark:focus:bg-gray-900 rounded-md text-gray-600 dark:text-gray-300 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500/20 transition"
-                        value={item.description}
-                        onChange={(e) =>
-                          handleItemChange(
-                            index,
-                            "description",
-                            e.target.value,
-                          )
-                        }
-                      />
-                    </td>
-
-                    <td className="py-3 px-3">
-                      <input
-                        type="number"
-                        min="0"
-                        className={numberInputCls}
-                        value={item.qty}
-                        onChange={(e) =>
-                          handleItemChange(
-                            index,
-                            "qty",
-                            Number(e.target.value),
-                          )
-                        }
-                      />
-                    </td>
-
-                    <td className="py-3 px-3">
-                      <input
-                        type="number"
-                        min="0"
-                        className={numberInputCls}
-                        value={item.rate}
-                        onChange={(e) =>
-                          handleItemChange(
-                            index,
-                            "rate",
-                            Number(e.target.value),
-                          )
-                        }
-                      />
-                    </td>
-
-                    <td className="py-3 px-3">
-                      <SearchableSelect
-                        value={item.currency}
-                        onChange={(val) =>
-                          handleItemChange(index, "currency", val)
-                        }
-                        options={currencies}
-                        clearable={false}
-                      />
-                    </td>
-
-                    {/* Taxes dropdown + custom % — mirrors InvoiceForm / BillForm / CreditNoteForm */}
-                    <td className="py-3 px-3">
-                      <div className="flex items-center gap-1.5">
-                        <div className="flex-1 min-w-0">
-                          <SearchableSelect
-                            value={item.taxType || "Exempt"}
-                            onChange={(val) =>
-                              handleItemChange(index, "taxType", val)
-                            }
-                            options={TAX_TYPE_OPTIONS}
-                            placeholder="Select taxes"
-                            clearable={false}
-                          />
-                        </div>
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          title="Custom tax %"
-                          placeholder="%"
-                          className="w-14 px-1.5 py-1.5 text-[11.5px] text-right bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-400 tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                          value={item.tax || ""}
-                          onChange={(e) =>
-                            handleItemChange(
-                              index,
-                              "tax",
-                              Number(e.target.value) || 0,
-                            )
-                          }
-                        />
-                      </div>
-                    </td>
-
-                    <td className="text-right py-3 px-3 font-medium text-gray-800 dark:text-gray-100 tabular-nums">
-                      {(
-                        (Number(item.qty) || 0) * (Number(item.rate) || 0)
-                      ).toFixed(2)}
-                    </td>
-
-                    <td className="py-3 text-center">
-                      <button
-                        type="button"
-                        onClick={() => removeItem(index)}
-                        disabled={formData.items.length === 1}
-                        className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors opacity-0 group-hover:opacity-100 disabled:opacity-0"
-                        title="Remove line"
-                        aria-label="Remove line"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="pt-3 pb-5 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={addItem}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs md:text-sm font-semibold text-white bg-green-500 hover:bg-green-600 rounded-full shadow-md hover:shadow-lg transition-all"
-            >
-              <Plus size={13} /> Add line item
-            </button>
-          </div>
-        </Card>
+  title="Line items"
+  description="Goods moving under this challan"
+  className="!py-0"
+>
+  <LineItemsTable
+    items={formData.items}
+    onChange={(next) => setField("items", next)}
+    itemOptions={itemOptions}
+    currencies={currencies}
+    taxTypes={TAX_TYPE_OPTIONS}
+    defaultCurrency={formData.currency || defaultCurrency}
+    emptyItem={emptyItem}
+    taxLabel="Taxes"
+    onAddNewItem={handleCreateItem}
+    showCurrency
+    showTaxType
+    showDiscount={false}
+    taxPrefill={{ "Output Tax": 5 }}
+    addButtonLabel="Add line item"
+  />
+</Card>
 
         {/* ---- Notes & totals ---- */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1036,6 +859,13 @@ const DeliveryChallanForm = () => {
             setField("challanNumber", "");
           }
         }}
+      />
+
+      {/* Customer quick-view drawer */}
+      <CustomerQuickDrawer
+        isOpen={isCustomerDrawerOpen}
+        onClose={() => setIsCustomerDrawerOpen(false)}
+        customerId={resolvedCustomerId}
       />
     </div>
   );
