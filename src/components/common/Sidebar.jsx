@@ -1,6 +1,5 @@
-// src/components/layout/Sidebar.jsx
 import { useState, useEffect } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import logo from "../../../public/fav-light.png";
 import { useMenuVisibility } from "../../context/MenuVisibilityContext";
@@ -245,6 +244,43 @@ const MENU_GROUPS = [
     ["organizations", "departments", "designations", "roles", "settings"]),
 ];
 
+// Sidebar submenu slugs that have a dedicated "create new" form route.
+// When a slug is listed here, a small "+" button is rendered next to it.
+const SUBMENU_ADD_ROUTES = {
+  // Sales
+  "sales-customers": "/admin/accounts/sales/customers/new",
+  "sales-quotes": "/admin/accounts/sales/quotes/new",
+  "sales-orders": "/admin/accounts/sales/orders/new",
+  "sales-invoices": "/admin/accounts/sales/invoices/new",
+  "sales-recurring": "/admin/accounts/sales/recurring/new",
+  "sales-challans": "/admin/accounts/sales/challans/new",
+  "sales-payments": "/admin/accounts/sales/payments/new",
+  "sales-credits": "/admin/accounts/sales/credit-notes/new",
+
+  // Purchases
+  "purchases-vendors": "/admin/accounts/purchases/vendors/new",
+  "purchases-orders": "/admin/accounts/purchases/purchase-orders/new",
+  "purchases-bills": "/admin/accounts/purchases/bills/new",
+  "purchases-recurring-bills": "/admin/accounts/purchases/recurring-bills/new",
+  "purchases-expenses": "/admin/accounts/purchases/expenses/new",
+  "purchases-recurring": "/admin/accounts/purchases/recurring-expenses/new",
+  "purchases-payments": "/admin/accounts/purchases/payments-made/new",
+  "purchases-credits": "/admin/accounts/purchases/vendor-credits/new",
+
+  // Items
+  items: "/admin/accounts/items/new",
+
+  // Time tracking
+  "time-projects": "/admin/accounts/time-tracking/projects/new",
+
+  // Banking
+  banking: "/admin/accounts/banking/new",
+
+  // Accountant
+  "acc-journals": "/admin/accounts/accountant/manual-journals/new",
+  "acc-budgets": "/admin/accounts/accountant/budgets/new",
+};
+
 const GROUP_OF = Object.fromEntries(
   MENU_GROUPS.flatMap((g) => g.modules.map((slug) => [slug, g.slug])),
 );
@@ -301,6 +337,7 @@ const Sidebar = ({ isMobile, mobileOpen, setMobileOpen, collapsed, onToggleColla
   const location = useLocation();
   const { user } = useSelector((state) => state.auth);
   const { isMenuVisible } = useMenuVisibility();
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (isMobile) setMobileOpen(false);
@@ -428,46 +465,58 @@ const Sidebar = ({ isMobile, mobileOpen, setMobileOpen, collapsed, onToggleColla
     if (e.target === e.currentTarget) onToggleCollapse();
   };
 
-  const renderSubMenu = (children, level = 1) => (
-    <div
-      className={`mt-1 space-y-1 ${level === 1 ? "ml-6 border-l-2 border-gray-700/50 pl-2" : "ml-4 border-l border-gray-700/30 pl-2"}`}
-    >
-      {children.map((child) => {
-        const hasChildren = child.children?.length > 0;
+ const renderSubMenu = (children, level = 1) => (
+  <div
+    className={`mt-1 space-y-1 ${
+      level === 1
+        ? "ml-6 border-l-2 border-gray-700/50 pl-2"
+        : "ml-4 border-l border-gray-700/30 pl-2"
+    }`}
+  >
+    {children.map((child) => {
+      const hasChildren = child.children?.length > 0;
 
-        if (hasChildren) {
-          const isChildActive = child.children.some((c) => c.path === location.pathname);
-          const isChildExpanded = expandedMenus[child.slug] ?? isChildActive;
-
-          return (
-            <div key={child.slug}>
-              <div
-                onClick={() => toggleMenu(child.slug, isChildExpanded)}
-                className={`flex items-center justify-between gap-3 px-3 py-2 mx-2 rounded-xl transition-all duration-200 cursor-pointer select-none ${
-                  isChildActive
-                    ? "sidebar-active text-white font-medium"
-                    : "text-gray-400 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <i className={`${child.icon} w-5 text-xs flex-shrink-0`}></i>
-                  <span className="text-sm">{child.label}</span>
-                </div>
-                <i className={`fas fa-chevron-${isChildExpanded ? "up" : "down"} text-[10px]`}></i>
-              </div>
-              {isChildExpanded && renderSubMenu(child.children, level + 1)}
-            </div>
-          );
-        }
+      if (hasChildren) {
+        const isChildActive = child.children.some(
+          (c) => c.path === location.pathname,
+        );
+        const isChildExpanded = expandedMenus[child.slug] ?? isChildActive;
 
         return (
+          <div key={child.slug}>
+            <div
+              onClick={() => toggleMenu(child.slug, isChildExpanded)}
+              className={`flex items-center justify-between gap-3 px-3 py-2 mx-2 rounded-xl transition-all duration-200 cursor-pointer select-none ${
+                isChildActive
+                  ? "sidebar-active text-white font-medium"
+                  : "text-gray-400 hover:text-white hover:bg-white/10"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <i className={`${child.icon} w-5 text-xs flex-shrink-0`}></i>
+                <span className="text-sm">{child.label}</span>
+              </div>
+              <i
+                className={`fas fa-chevron-${
+                  isChildExpanded ? "up" : "down"
+                } text-[10px]`}
+              ></i>
+            </div>
+            {isChildExpanded && renderSubMenu(child.children, level + 1)}
+          </div>
+        );
+      }
+
+      const addRoute = SUBMENU_ADD_ROUTES[child.slug];
+
+      return (
+        <div key={child.slug} className="flex items-center group">
           <NavLink
-            key={child.slug}
             to={child.path}
             end={child.end}
             onClick={() => isMobile && setMobileOpen(false)}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2 mx-2 rounded-xl transition-all duration-200 cursor-pointer ${
+              `flex-1 min-w-0 flex items-center gap-3 px-3 py-2 ml-2 rounded-xl transition-all duration-200 cursor-pointer ${
                 isActive
                   ? "sidebar-active text-white"
                   : "text-gray-400 hover:text-white hover:bg-white/10"
@@ -475,12 +524,43 @@ const Sidebar = ({ isMobile, mobileOpen, setMobileOpen, collapsed, onToggleColla
             }
           >
             <i className={`${child.icon} w-5 text-xs flex-shrink-0`}></i>
-            <span className="text-sm">{child.label}</span>
+            <span className="text-sm truncate">{child.label}</span>
           </NavLink>
-        );
-      })}
-    </div>
-  );
+
+          {addRoute && showLabels && (
+  <button
+    type="button"
+    title={`New ${child.label}`}
+    aria-label={`Create new ${child.label}`}
+    onClick={(e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (isMobile) setMobileOpen(false);
+      navigate(addRoute);
+    }}
+    className="sidebar-add-btn mr-2 shrink-0"
+  >
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <line x1="12" y1="5" x2="12" y2="19" />
+      <line x1="5" y1="12" x2="19" y2="12" />
+    </svg>
+  </button>
+)}
+        </div>
+      );
+    })}
+  </div>
+);
 
   const toggleLabel = isMobile ? "Close menu" : collapsed ? "Expand sidebar" : "Collapse sidebar";
 

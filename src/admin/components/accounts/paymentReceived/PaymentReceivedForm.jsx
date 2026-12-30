@@ -15,6 +15,7 @@ import SearchableSelect from "../../../../components/common/SearchableSelect";
 import TransactionNumberSettingsModal from "../common/TransactionNumberSettingsModal";
 import DateInput from "../../common/DateInput";
 import { useDefaultCurrency } from "../../../hooks/useDefaultCurrency";
+import CustomerQuickDrawer from "../customers/CustomerQuickDrawer";
 
 /* ---------- primitives ---------- */
 
@@ -79,7 +80,7 @@ const emptyBankDetails = {
 /* ---------- page ---------- */
 
 const PaymentReceivedForm = () => {
-    const navigate = useNavigate();
+  const navigate = useNavigate();
   const dispatch = useDispatch();
   const { id } = useParams();
   const location = useLocation();
@@ -97,20 +98,21 @@ const PaymentReceivedForm = () => {
   const error = useSelector((s) => s.paymentsReceived.error);
 
   const payment = id
-  ? existingPayment ||
-    (String(selectedPayment?.id) === String(id) ? selectedPayment : null)
-  : null;
+    ? existingPayment ||
+      (String(selectedPayment?.id) === String(id) ? selectedPayment : null)
+    : null;
 
   const [isNumberSettingsOpen, setIsNumberSettingsOpen] = useState(false);
+  const [isCustomerDrawerOpen, setIsCustomerDrawerOpen] = useState(false);
   const [invoiceRows, setInvoiceRows] = useState([]);
 
-    const [createdCustomer, setCreatedCustomer] = useState(null);
+  const [createdCustomer, setCreatedCustomer] = useState(null);
   const pendingCustomerRef = useRef(null);
 
   const { currencies: currencyOptions, defaultCurrency } = useDefaultCurrency(
-  formOptions.currencies,
-  [payment?.currency],
-);
+    formOptions.currencies,
+    [payment?.currency],
+  );
 
   const [formData, setFormData] = useState({
     customerId: "",
@@ -142,7 +144,7 @@ const PaymentReceivedForm = () => {
     if (id) dispatch(fetchPaymentById(id));
   }, [dispatch, id]);
 
-    // Capture + apply createdCustomer returned from the customer form.
+  // Capture + apply createdCustomer returned from the customer form.
   useEffect(() => {
     const created = location.state?.createdCustomer;
     if (created) pendingCustomerRef.current = created;
@@ -151,7 +153,7 @@ const PaymentReceivedForm = () => {
   useEffect(() => {
     const created = pendingCustomerRef.current;
     if (!created) return;
-    if (optionsLoading) return; // wait until base options/customers are ready
+    if (optionsLoading) return;
 
     const value = created.id ?? created.value ?? created.customer?.id;
     const label =
@@ -225,37 +227,37 @@ const PaymentReceivedForm = () => {
 
   /* ---- hydrate defaults when options arrive (new form only) ---- */
   useEffect(() => {
-  if (!id || !payment) return;
-  setFormData({
-    customerId: payment.customerId ?? "",
-    customerName: payment.customerName ?? "",
-    currency: payment.currency || defaultCurrency,
-    amountReceived: payment.amountReceived ?? "",
-    bankCharges: payment.bankCharges ?? "",
-    paymentDate:
-      payment.paymentDate || new Date().toISOString().split("T")[0],
-    paymentNumber: payment.paymentNumber ?? "",
-    paymentMode: payment.paymentMode ?? "",
-    depositTo: payment.depositTo ?? "",
-    postDatedDate: payment.postDatedDate ?? "",
-    reference: payment.reference ?? "",
-    tdsDeducted: !!payment.tdsDeducted,
-    tdsAmount: payment.tdsAmount ?? "",
-    notes: payment.notes ?? "",
-    status: payment.status ?? "Draft",
-    bankDetails: { ...emptyBankDetails, ...(payment.bankDetails || {}) },
-  });
-  setInvoiceRows(
-    (payment.invoices || []).map((inv) => ({
-      id: inv.id,
-      invoiceNumber: inv.invoiceNumber,
-      invoiceDate: inv.invoiceDate,
-      invoiceAmount: inv.invoiceAmount,
-      amountDue: inv.amountDue,
-      appliedAmount: inv.appliedAmount ?? "",
-    })),
-  );
-}, [id, payment]);
+    if (!id || !payment) return;
+    setFormData({
+      customerId: payment.customerId ?? "",
+      customerName: payment.customerName ?? "",
+      currency: payment.currency || defaultCurrency,
+      amountReceived: payment.amountReceived ?? "",
+      bankCharges: payment.bankCharges ?? "",
+      paymentDate:
+        payment.paymentDate || new Date().toISOString().split("T")[0],
+      paymentNumber: payment.paymentNumber ?? "",
+      paymentMode: payment.paymentMode ?? "",
+      depositTo: payment.depositTo ?? "",
+      postDatedDate: payment.postDatedDate ?? "",
+      reference: payment.reference ?? "",
+      tdsDeducted: !!payment.tdsDeducted,
+      tdsAmount: payment.tdsAmount ?? "",
+      notes: payment.notes ?? "",
+      status: payment.status ?? "Draft",
+      bankDetails: { ...emptyBankDetails, ...(payment.bankDetails || {}) },
+    });
+    setInvoiceRows(
+      (payment.invoices || []).map((inv) => ({
+        id: inv.id,
+        invoiceNumber: inv.invoiceNumber,
+        invoiceDate: inv.invoiceDate,
+        invoiceAmount: inv.invoiceAmount,
+        amountDue: inv.amountDue,
+        appliedAmount: inv.appliedAmount ?? "",
+      })),
+    );
+  }, [id, payment]);
 
   const setField = (key, value) =>
     setFormData((prev) => ({ ...prev, [key]: value }));
@@ -280,7 +282,7 @@ const PaymentReceivedForm = () => {
     [formOptions.deposit_to_options],
   );
 
-   const customerOptions = useMemo(() => {
+  const customerOptions = useMemo(() => {
     const base = storeCustomers.map((c) => ({
       value: c.value,
       label: c.label,
@@ -293,7 +295,6 @@ const PaymentReceivedForm = () => {
     return exists ? base : [...base, createdCustomer];
   }, [storeCustomers, createdCustomer]);
 
-
   /* ---- conditional sections ---- */
   const showPostDatedDate = formData.paymentMode === "Cheque";
 
@@ -305,16 +306,12 @@ const PaymentReceivedForm = () => {
   const showBankDepositFields =
     formData.paymentMode === "Cheque" ||
     formData.paymentMode === "Bank Transfer";
-  // Deposit slip fields mostly make sense for Cheque / Bank Transfer.
-  // If you only want them for Cheque, use: formData.paymentMode === "Cheque"
 
   /* ---- mode / deposit change handlers ---- */
   const handlePaymentModeChange = (mode) => {
     setFormData((prev) => ({
       ...prev,
       paymentMode: mode,
-      // Don't wipe depositTo — the list is flat and mode-agnostic.
-      // But clear cheque-specific and bank-specific extras if the mode changed.
       postDatedDate: mode === "Cheque" ? prev.postDatedDate : "",
       bankDetails: /bank/i.test(mode)
         ? prev.bankDetails
@@ -327,7 +324,8 @@ const PaymentReceivedForm = () => {
   };
 
   /* ---- customer change ---- */
-   const handleCustomerChange = (customerId) => {
+  const handleCustomerChange = (customerId) => {
+    setIsCustomerDrawerOpen(false);
     const match = storeCustomers.find(
       (c) => String(c.value) === String(customerId),
     );
@@ -454,9 +452,9 @@ const PaymentReceivedForm = () => {
           >
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-x-6 gap-y-5">
               <div className="lg:col-span-2 space-y-4">
-                                <Field label="Customer" required>
-                  <div className="flex gap-2">
-                    <div className="flex-1">
+                <Field label="Customer" required>
+                  <div className="flex gap-2 items-center flex-wrap">
+                    <div className="flex-1 min-w-[220px]">
                       <SearchableSelect
                         value={formData.customerId}
                         onChange={handleCustomerChange}
@@ -473,6 +471,19 @@ const PaymentReceivedForm = () => {
                     >
                       <UserPlus size={14} />
                     </button>
+
+                    {formData.customerId && (
+                      <button
+                        type="button"
+                        onClick={() => setIsCustomerDrawerOpen(true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs md:text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors shrink-0"
+                      >
+                        {formData.customerName
+                          ? `${formData.customerName}'s Details`
+                          : "Customer Details"}
+                        <ChevronRight size={14} />
+                      </button>
+                    )}
                   </div>
                 </Field>
 
@@ -560,28 +571,6 @@ const PaymentReceivedForm = () => {
                   value={formData.reference}
                   onChange={(e) => setField("reference", e.target.value)}
                 />
-              </Field>
-              <Field label="TDS deducted?">
-                <div className="flex items-center gap-5 h-9">
-                  <label className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
-                    <input
-                      type="radio"
-                      checked={!formData.tdsDeducted}
-                      onChange={() => setField("tdsDeducted", false)}
-                      className="text-green-500 focus:ring-green-400 border-gray-300"
-                    />
-                    No
-                  </label>
-                  <label className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
-                    <input
-                      type="radio"
-                      checked={formData.tdsDeducted}
-                      onChange={() => setField("tdsDeducted", true)}
-                      className="text-green-500 focus:ring-green-400 border-gray-300"
-                    />
-                    Yes, income TDS
-                  </label>
-                </div>
               </Field>
             </div>
 
@@ -902,15 +891,9 @@ const PaymentReceivedForm = () => {
               <div className="space-y-3 text-xs md:text-[12.5px]">
                 <SummaryRow label="Amount received" value={amount.toFixed(2)} />
                 <SummaryRow
-                  label="Bank charges"
+                  label="Charges Applicable"
                   value={(Number(formData.bankCharges) || 0).toFixed(2)}
                 />
-                {formData.tdsDeducted && (
-                  <SummaryRow
-                    label="TDS deducted"
-                    value={(Number(formData.tdsAmount) || 0).toFixed(2)}
-                  />
-                )}
                 <SummaryRow
                   label="Applied to invoices"
                   value={totalApplied.toFixed(2)}
@@ -960,9 +943,14 @@ const PaymentReceivedForm = () => {
           restartFiscalYear: false,
         }}
         onSave={(data) => {
-          // Wire to your settings API when ready; for now reflect locally
           if (data?.nextNumber) setField("paymentNumber", data.nextNumber);
         }}
+      />
+
+      <CustomerQuickDrawer
+        isOpen={isCustomerDrawerOpen}
+        onClose={() => setIsCustomerDrawerOpen(false)}
+        customerId={formData.customerId}
       />
     </div>
   );

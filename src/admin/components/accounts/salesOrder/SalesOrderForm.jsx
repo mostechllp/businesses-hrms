@@ -33,12 +33,14 @@ import SearchableSelect from "../../../../components/common/SearchableSelect";
 import TransactionNumberSettingsModal from "../common/TransactionNumberSettingsModal";
 import DateInput from "../../common/DateInput";
 import { showToast } from "../../../components/common/Toast";
+import CustomerQuickDrawer from "../customers/CustomerQuickDrawer";
 
 import { useDefaultCurrency } from "../../../hooks/useDefaultCurrency";
 
 /* ---------- shared validation ---------- */
 import { createSalesOrderSchema } from "../../../../validation/schemas/salesOrderSchema";
 import { useFormValidation } from "../../../../validation/useFormValidation";
+import LineItemsTable from "../common/LineItemsTable";
 
 /* ---------- helpers ---------- */
 
@@ -170,6 +172,7 @@ const SalesOrderForm = () => {
 
   const [initialized, setInitialized] = useState(false);
   const [isNumberSettingsOpen, setIsNumberSettingsOpen] = useState(false);
+  const [isCustomerDrawerOpen, setIsCustomerDrawerOpen] = useState(false);
   const [newFiles, setNewFiles] = useState([]);
   const [existingAttachments, setExistingAttachments] = useState([]);
   const [saving, setSaving] = useState(false);
@@ -185,13 +188,13 @@ const SalesOrderForm = () => {
     () => formOptions.customers || [],
     [formOptions.customers],
   );
- const { currencies, defaultCurrency } = useDefaultCurrency(
-  formOptions.currencies,
-  [
-    selectedOrder?.currency,
-    ...(selectedOrder?.items || []).map((i) => i.currency),
-  ],
-);
+  const { currencies, defaultCurrency } = useDefaultCurrency(
+    formOptions.currencies,
+    [
+      selectedOrder?.currency,
+      ...(selectedOrder?.items || []).map((i) => i.currency),
+    ],
+  );
 
   const itemOptions = useMemo(() => {
     const base = Array.isArray(formOptions.items) ? formOptions.items : [];
@@ -211,6 +214,7 @@ const SalesOrderForm = () => {
 
     return [...base, ...extras];
   }, [formOptions.items, createdItems, defaultCurrency]);
+
   const salespersonOptions = useMemo(
     () => formOptions.salespersons || [],
     [formOptions.salespersons],
@@ -243,7 +247,7 @@ const SalesOrderForm = () => {
     deliveryMethod: "",
     salespersonId: "",
     status: "draft",
-    currency: defaultCurrency, 
+    currency: defaultCurrency,
     notes: "",
     terms: "",
     discount: 0,
@@ -449,8 +453,7 @@ const SalesOrderForm = () => {
     };
   }, [location.state?.createdItem, location.state?.returnForRowIndex]);
 
-  // Apply the pending created item once options are available (or regardless —
-  // we hydrate the row directly and also push the item into createdItems).
+  // Apply the pending created item once options are available.
   useEffect(() => {
     const pending = pendingItemRef.current;
     if (!pending?.item) return;
@@ -526,51 +529,9 @@ const SalesOrderForm = () => {
     formData.items[0]?.currency || formData.currency || defaultCurrency;
   const taxLabel = getTaxLabel(primaryCurrency);
 
-  /* ---- item handlers ---- */
-  const handleItemChange = (index, field, value) => {
-    setFormData((prev) => {
-      const items = [...prev.items];
-      items[index] = { ...items[index], [field]: value };
-      return { ...prev, items };
-    });
-  };
-
-  const handleItemSelect = (index, val) => {
-    const match = itemOptions.find((it) => String(it.value) === String(val));
-    setFormData((prev) => {
-      const items = [...prev.items];
-      items[index] = match
-        ? {
-            ...items[index],
-            itemId: match.value,
-            name: match.label,
-            rate: num(match.rate),
-            description: match.description || items[index].description || "",
-            currency: match.currency || prev.currency,
-            tax: num(match.tax),
-          }
-        : { ...items[index], itemId: null, name: "" };
-      return { ...prev, items };
-    });
-  };
-
-  const addItem = () =>
-    setFormData((prev) => ({
-      ...prev,
-      items: [...prev.items, emptyItem(prev.currency || defaultCurrency)],
-    }));
-
-  const removeItem = (index) =>
-    setFormData((prev) => ({
-      ...prev,
-      items:
-        prev.items.length > 1
-          ? prev.items.filter((_, i) => i !== index)
-          : prev.items,
-    }));
-
   /* ---- customer handler ---- */
   const handleCustomerChange = async (val) => {
+    setIsCustomerDrawerOpen(false);
     const found = customerOptions.find((c) => String(c.value) === String(val));
     setFormData((prev) => ({
       ...prev,
@@ -661,7 +622,6 @@ const SalesOrderForm = () => {
   const submit = async (statusOverride) => {
     if (submitting || saving) return;
 
-    // ✅ Shared Zod validation
     const errors = validateAll();
     const firstKey = Object.keys(errors)[0];
     if (firstKey) {
@@ -798,8 +758,8 @@ const SalesOrderForm = () => {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-x-6 gap-y-5">
             <div className="lg:col-span-2 space-y-4">
               <Field label="Customer" required>
-                <div className="flex gap-2">
-                  <div className="flex-1">
+                <div className="flex gap-2 items-center flex-wrap">
+                  <div className="flex-1 min-w-[220px]">
                     <SearchableSelect
                       value={formData.customerId ?? ""}
                       onChange={handleCustomerChange}
@@ -823,6 +783,19 @@ const SalesOrderForm = () => {
                   >
                     <UserPlus size={14} />
                   </button>
+
+                  {formData.customerId && (
+                    <button
+                      type="button"
+                      onClick={() => setIsCustomerDrawerOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs md:text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors shrink-0"
+                    >
+                      {formData.customerName
+                        ? `${formData.customerName}'s Details`
+                        : "Customer Details"}
+                      <ChevronRight size={14} />
+                    </button>
+                  )}
                 </div>
                 {liveErrors.customerId && (
                   <p className="text-[11px] text-red-600 dark:text-red-400 mt-1">
@@ -935,153 +908,27 @@ const SalesOrderForm = () => {
           </div>
         </Card>
 
-        {/* Line items */}
         <Card
           title="Line items"
           description="Add the products or services being ordered"
           className="!py-0"
         >
-          <div className="overflow-x-auto -mx-5 sm:-mx-6 px-5 sm:px-6">
-            <table className="w-full min-w-[850px] border-collapse text-xs md:text-[12.5px]">
-              <thead>
-                <tr className="bg-gray-50 dark:bg-gray-700/50 border-y border-gray-200 dark:border-gray-700">
-                  <th className="text-center text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 w-10">
-                    #
-                  </th>
-                  <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3">
-                    Item
-                  </th>
-                  <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-24">
-                    Qty
-                  </th>
-                  <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-32">
-                    Rate
-                  </th>
-                  <th className="text-left text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-28">
-                    Currency
-                  </th>
-                  <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-24">
-                    {taxLabel}
-                  </th>
-                  <th className="text-right text-[10px] md:text-xs font-semibold text-gray-500 dark:text-gray-400 py-2.5 px-3 w-32">
-                    Amount
-                  </th>
-                  <th className="w-10 py-2.5" />
-                </tr>
-              </thead>
-
-              <tbody>
-                {formData.items.map((item, index) => (
-                  <tr
-                    key={item.id}
-                    className="align-top group border-b border-gray-200 dark:border-gray-700"
-                  >
-                    <td className="text-center py-3 text-gray-400 tabular-nums">
-                      {index + 1}
-                    </td>
-
-                    <td className="py-3 px-3">
-                      <SearchableSelect
-                        value={item.itemId ?? ""}
-                        onChange={(val) => handleItemSelect(index, val)}
-                        options={itemOptions}
-                        placeholder="Select item…"
-                        searchPlaceholder="Search items..."
-                        onAddNew={() => handleCreateItem(index)}
-                        addNewLabel="Add new item"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Description (optional)"
-                        className="w-full mt-1 px-2 py-1 text-[11.5px] bg-transparent border border-transparent hover:border-gray-200 dark:hover:border-gray-600 focus:border-green-400 focus:bg-white dark:focus:bg-gray-900 rounded-md text-gray-600 dark:text-gray-300 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500/20 transition"
-                        value={item.description}
-                        onChange={(e) =>
-                          handleItemChange(index, "description", e.target.value)
-                        }
-                      />
-                    </td>
-
-                    <td className="py-3 px-3">
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        className={numberInputCls}
-                        value={item.qty}
-                        onChange={(e) =>
-                          handleItemChange(index, "qty", e.target.value)
-                        }
-                      />
-                    </td>
-
-                    <td className="py-3 px-3">
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        className={numberInputCls}
-                        value={item.rate}
-                        onChange={(e) =>
-                          handleItemChange(index, "rate", e.target.value)
-                        }
-                      />
-                    </td>
-
-                    <td className="py-3 px-3">
-                      <SearchableSelect
-                        value={item.currency}
-                        onChange={(val) =>
-                          handleItemChange(index, "currency", val)
-                        }
-                        options={currencies}
-                        clearable={false}
-                      />
-                    </td>
-
-                    <td className="py-3 px-3">
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        className={numberInputCls}
-                        value={item.tax}
-                        onChange={(e) =>
-                          handleItemChange(index, "tax", e.target.value)
-                        }
-                      />
-                    </td>
-
-                    <td className="text-right py-3 px-3 font-medium text-gray-800 dark:text-gray-100 tabular-nums">
-                      {(num(item.qty) * num(item.rate)).toFixed(2)}
-                    </td>
-
-                    <td className="py-3 text-center">
-                      <button
-                        type="button"
-                        onClick={() => removeItem(index)}
-                        disabled={formData.items.length === 1}
-                        className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors opacity-0 group-hover:opacity-100 disabled:opacity-0 disabled:cursor-not-allowed"
-                        title="Remove line"
-                        aria-label="Remove line"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="pt-3 pb-5 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={addItem}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs md:text-sm font-semibold text-white bg-green-500 hover:bg-green-600 rounded-full shadow-md hover:shadow-lg transition-all"
-            >
-              <Plus size={13} /> Add row
-            </button>
-          </div>
+          <LineItemsTable
+            items={formData.items}
+            onChange={(next) => setField("items", next)}
+            itemOptions={itemOptions}
+            currencies={currencies}
+            defaultCurrency={formData.currency || defaultCurrency}
+            emptyItem={emptyItem}
+            liveErrors={liveErrors}
+            taxLabel={taxLabel}
+            onAddNewItem={handleCreateItem}
+            showCurrency
+            showTaxType
+            showDiscount={false}
+            taxPrefill={{ "Output Tax": 5, "Input Tax": 5 }}
+            addButtonLabel="Add row"
+          />
         </Card>
 
         {/* Notes & totals */}
@@ -1303,6 +1150,12 @@ const SalesOrderForm = () => {
         title="Configure Sales Order Number Preferences"
         initialData={numberSettings}
         onSave={handleSaveNumberSettings}
+      />
+
+      <CustomerQuickDrawer
+        isOpen={isCustomerDrawerOpen}
+        onClose={() => setIsCustomerDrawerOpen(false)}
+        customerId={formData.customerId}
       />
     </div>
   );
