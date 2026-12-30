@@ -572,28 +572,6 @@ const PaymentReceivedForm = () => {
                   onChange={(e) => setField("reference", e.target.value)}
                 />
               </Field>
-              <Field label="TDS deducted?">
-                <div className="flex items-center gap-5 h-9">
-                  <label className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
-                    <input
-                      type="radio"
-                      checked={!formData.tdsDeducted}
-                      onChange={() => setField("tdsDeducted", false)}
-                      className="text-green-500 focus:ring-green-400 border-gray-300"
-                    />
-                    No
-                  </label>
-                  <label className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
-                    <input
-                      type="radio"
-                      checked={formData.tdsDeducted}
-                      onChange={() => setField("tdsDeducted", true)}
-                      className="text-green-500 focus:ring-green-400 border-gray-300"
-                    />
-                    Yes, income TDS
-                  </label>
-                </div>
-              </Field>
             </div>
 
             {formData.tdsDeducted && (
@@ -913,15 +891,9 @@ const PaymentReceivedForm = () => {
               <div className="space-y-3 text-xs md:text-[12.5px]">
                 <SummaryRow label="Amount received" value={amount.toFixed(2)} />
                 <SummaryRow
-                  label="Bank charges"
+                  label="Charges Applicable"
                   value={(Number(formData.bankCharges) || 0).toFixed(2)}
                 />
-                {formData.tdsDeducted && (
-                  <SummaryRow
-                    label="TDS deducted"
-                    value={(Number(formData.tdsAmount) || 0).toFixed(2)}
-                  />
-                )}
                 <SummaryRow
                   label="Applied to invoices"
                   value={totalApplied.toFixed(2)}
