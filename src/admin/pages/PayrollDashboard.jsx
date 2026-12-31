@@ -121,7 +121,7 @@ const PayrollDashboard = () => {
   // Calculate months with payroll
   const monthsWithPayroll = months.filter((m) => m.payrolls > 0).length;
 
-  const DEFAULT_CURRENCY = "INR";
+  const DEFAULT_CURRENCY = "AED";
 
 
   // Per-currency totals across all payroll entries for the current year

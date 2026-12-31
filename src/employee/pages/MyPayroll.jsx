@@ -161,7 +161,7 @@ const MyPayroll = () => {
                   <i className="fas fa-star text-yellow-300 text-[10px]"></i> Latest Payslip
                 </span>
                 <h2 className="text-3xl md:text-4xl font-bold mb-1">
-                  {latestPayroll ? formatCurrency(latestPayroll.net_pay) : "₹0"}
+                  {latestPayroll ? formatCurrency(latestPayroll.net_pay) : "AED 0"}
                 </h2>
                 <p className="text-emerald-100 text-sm font-medium">
                   Net Salary for {latestPayroll ? `${getMonthName(latestPayroll.month)} ${latestPayroll.year}` : "Current Month"}

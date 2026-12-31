@@ -15,7 +15,10 @@ import { ThemeProvider } from "./context/ThemeContext";
 import NotFound from "./pages/NotFound";
 import OnboardingDashboard from "./admin/pages/Onboarding";
 // import FeatureAnnouncement from "./components/common/FeatureAnnouncement";
+<<<<<<< HEAD
 import { fetchRegionalSettings } from "./admin/store/slices/settingsSlice";
+=======
+>>>>>>> 5fe5ad748b21d64dc5bf49d0996ada9de26da4c5
 
 // Lazy load layouts with prefetch
 const AdminLayout = lazy(() => import("./shared/layouts/AdminLayout"));
